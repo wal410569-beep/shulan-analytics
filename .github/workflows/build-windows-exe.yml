@@ -28,9 +28,11 @@ jobs:
 
       - name: Prepare desktop icon and app-config.json
         shell: pwsh
+        env:
+          APP_URL: ${{ github.event.inputs.app_url }}
         run: |
           Copy-Item -Path "public/pwa-512x512.png" -Destination "electron/icon.png" -Force
-          $targetUrl = "${{ github.event.inputs.app_url }}".Trim().TrimEnd('/')
+          $targetUrl = "$env:APP_URL".Trim().TrimEnd('/')
           if ([string]::IsNullOrWhiteSpace($targetUrl)) {
             $targetUrl = "https://ais-pre-l4rqold66j7uy7ulz62ouk-572476214992.us-east1.run.app"
           }

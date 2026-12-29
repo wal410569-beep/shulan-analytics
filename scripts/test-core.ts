@@ -119,6 +119,8 @@ test('firestore.rules 包含不可变审计日志、送达记录与升级预警�
   assert.match(rulesText, /match \/alertRules\/\{ruleId\}\s*\{\s*allow read, write: if false;/);
   assert.match(rulesText, /match \/alerts\/\{alertId\}\s*\{\s*allow read, write: if false;/);
   assert.match(rulesText, /match \/policies\/\{policyId\}\s*\{\s*allow read, write: if false;/);
+  assert.match(rulesText, /existing\(\)\.status != 'resolved'/);
+  assert.match(rulesText, /existing\(\)\.status == 'resolved'\s*&& incoming\(\)\.status == 'resolved'/);
 });
 
 test('firebase-blueprint.json 与规则实体字段保持同步', () => {

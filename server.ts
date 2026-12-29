@@ -22,6 +22,11 @@ import {
   normalizeAiDiagnosisResult,
   sanitizeAiDiagnosisPayload,
 } from './src/lib/aiDiagnosis.ts';
+import {
+  formatClockTime,
+  formatDateTime,
+  getLocalTimezoneLabel,
+} from './src/lib/format.ts';
 import type { DbHealthCheckResult, DbPreviewResult, DbSslMode } from './src/types.ts';
 
 type RawBodyRequest = Request & { rawBody?: Buffer };
@@ -284,7 +289,7 @@ function verifyAndValidateWebhookEvent(params: {
     label:
       typeof obj.label === 'string' && obj.label.trim()
         ? obj.label.trim().slice(0, 40)
-        : new Date(recTsMs).toLocaleTimeString('zh-CN', { hour12: false }),
+        : formatClockTime(recTsMs),
     region: typeof obj.region === 'string' ? obj.region.trim().slice(0, 40) : '华东',
     category: typeof obj.category === 'string' ? obj.category.trim().slice(0, 60) : 'Webhook 推送',
     isAnomaly: Boolean(obj.isAnomaly),
@@ -1036,7 +1041,7 @@ async function createApp(): Promise<express.Express> {
     const mdLines = [
       `# ${sourceName} — 服务端安全过滤分析报告`,
       '',
-      `- 导出时间: ${new Date().toLocaleString('zh-CN')}`,
+      `- 导出时间: ${formatDateTime(new Date())} (${getLocalTimezoneLabel()})`,
       `- 数据分级: ${effectiveTier}`,
       `- 样本数量: ${sanitizedRecords.length} 条`,
       `- 异常样本数: ${sanitizedRecords.filter((r) => Boolean(r.isAnomaly)).length} 条`,

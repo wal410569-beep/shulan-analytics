@@ -1,24 +1,71 @@
 # Security Specification — 数澜分析 (Shulan Analytics)
 
-## 1. Data Invariants
-1. **Identity Integrity**: Every user-owned document (`dashboards`, `dataSources`, `alertRules`, `alerts`, `policies`) must bind `ownerId == request.auth.uid` on creation and preserve `ownerId` immutably on update.
-2. **Privilege Escalation Guard**: Standard users cannot self-assign `role: "admin"` or `role: "analyst"` on `/users/{userId}` creation (only `"viewer"` with `canExport: false`). Platform admins are granted strictly via server-side `ADMIN_EMAIL_WHITELIST` or Firestore `/admins/{uid}` documents. Users cannot modify their own `role` or `canExport` fields.
-3. **PII Isolation**: `/users/{userId}` holds email addresses and can only be read (`get`) by the owning user or an admin. Collection `list` on `/users` is restricted to admins only.
-4. **Access-Tier Enforcement on Data Sources**: `/dataSources` `get` and `list` verify `accessLevel`: `'public'` is readable by verified signed-in users; `'analyst'` requires analyst/admin or owner; `'admin'` requires admin or owner.
-5. **Terminal State Locking**: Once an `/alerts/{alertId}` event reaches `status == 'resolved'`, non-admin users cannot reopen or mutate it.
-6. **Temporal & Structural Integrity**: All `createdAt` and `updatedAt` timestamps must equal `request.time`. All arrays (`widgets`, `sampleFields`, `maskedFields`) are bounded to `<= 20` items. All document IDs match `^[a-zA-Z0-9_\-]+$` with max length `128`.
-7. **Shadow Field Prevention**: Every `create` enforces both `hasAll(...)` and `hasOnly(...)`. Every `update` validates the full entity via `isValid[Entity](incoming())` and restricts mutated keys using `affectedKeys().hasOnly(...)`.
+## 1. Data Invariants (Active Multi-Workspace Architecture)
 
-## 2. Adversarial "Dirty Dozen" Test Payloads
-1. **Self-Assigned Admin on Signup**: `POST /users/u1` with `{ role: "admin", canExport: true }` by non-admin -> `PERMISSION_DENIED`.
-2. **Email Spoofing Attack**: `request.auth.token = { email: "admin@example.com", email_verified: false }` trying admin update without `/admins/{uid}` -> `PERMISSION_DENIED`.
-3. **Cross-User PII Read**: User `u2` calls `get /users/u1` -> `PERMISSION_DENIED`.
-4. **Non-Admin User Listing**: User `u2` calls `list /users` -> `PERMISSION_DENIED`.
-5. **Shadow Ghost Field Injection**: `POST /dashboards/d1` including extra field `isFeatured: true` -> `PERMISSION_DENIED`.
-6. **Owner Spoofing on Dashboard Create**: User `u2` creates `/dashboards/d2` with `ownerId: "u1"` -> `PERMISSION_DENIED`.
-7. **Client-Forged Timestamp**: `POST /alertRules/r1` with `createdAt: "2020-01-01T00:00:00Z"` instead of `request.time` -> `PERMISSION_DENIED`.
-8. **ID Poisoning Attack**: `POST /dashboards/<200-char-junk>` -> `PERMISSION_DENIED`.
-9. **Array Bombing**: `POST /dashboards/d3` with `widgets` array of length 25 -> `PERMISSION_DENIED`.
-10. **Value Poisoning on Update**: Update `/dashboards/d1` with `title: 12345` or 500-char string -> `PERMISSION_DENIED`.
-11. **Terminal State Reopen**: Non-admin updates `/alerts/a1` from `status: "resolved"` back to `"open"` -> `PERMISSION_DENIED`.
-12. **Viewer Policy Tampering**: Non-admin attempts `update /policies/viewer` with `{ canExport: true }` -> `PERMISSION_DENIED`.
+All active business records are strictly scoped under `/workspaces/{workspaceId}/...`. Legacy top-level collections (`/dashboards`, `/dataSources`, `/alertRules`, `/alerts`, `/policies`) are locked down with `allow read, write: if false;`.
+
+1. **Identity & Workspace Master Gate**:
+   - Every workspace subcollection checks verified email (`request.auth.token.email_verified == true`) and active membership in `/workspaces/{workspaceId}/members/{uid}`.
+   - User-owned records (`dashboards`, `dataSources`, `alertRules`, `alerts`, `policies`) bind `ownerId == request.auth.uid` on creation and preserve `ownerId` immutably on update.
+2. **Privilege Escalation Guard**:
+   - Standard users cannot self-assign `role: "admin"` or `role: "analyst"` on `/users/{userId}` creation (only `"viewer"` with `canExport: false`).
+   - Platform admins are granted strictly via server-side `ADMIN_EMAIL_WHITELIST` or Firestore `/admins/{uid}` documents. Users cannot modify their own `role` or `canExport` fields.
+3. **PII Isolation & 3-Tier Dataset Split**:
+   - `/users/{userId}` holds email addresses and allows `get` only to the owning user or platform admin; `list` is admin-only.
+   - Sensitive dataset columns are physically split into `public`, `analyst` (`revenue`, `avgOrderValue`, `arpu`), and `admin` (`customerTag`) subcollections under `/workspaces/{workspaceId}/datasets/{sourceId}/...`.
+4. **Access-Tier Enforcement on Data Sources**:
+   - `/workspaces/{workspaceId}/dataSources/{sourceId}` checks `accessLevel` on both `get` and `list`: `'public'` for workspace members, `'analyst'` for analyst/admin/owner, `'admin'` for workspace admin/owner.
+5. **Terminal State Locking (Fixed in Rules Layer)**:
+   - Once `/workspaces/{workspaceId}/alerts/{alertId}` reaches `status == 'resolved'`, non-admin members **cannot** reopen or modify `status`, `severity`, trigger metadata, or handler fields. Only delivery audit summaries (`deliveryStatus`, `deliveryAttempts`, `lastDeliveryError`, `lastDeliveryAt`), `aiDiagnosis`, and `updatedAt` may be appended while keeping `status == 'resolved'`. Platform admins (`/admins/{uid}`) retain an explicit correction override.
+6. **Temporal & Structural Integrity**:
+   - All `createdAt` / `updatedAt` timestamps must match `request.time`.
+   - Arrays (`widgets`, `sampleFields`, `maskedFields`) are bounded to `<= 20` items; `aiDiagnosis` sub-arrays are bounded to `<= 4` items each.
+   - All document IDs match `^[a-zA-Z0-9_\-]+$` with max length `128`.
+7. **Shadow Field Prevention & Immutable Logs**:
+   - Every `create` enforces both `hasAll(...)` and `hasOnly(...)`.
+   - Every `update` validates the full entity via `isValid[Entity](incoming())` and restricts mutated keys with `diff(existing()).affectedKeys().hasOnly(...)`.
+   - `deliveries` and `auditLogs` are append-only (`allow update: if false; allow delete: if false;`).
+
+## 2. Adversarial "Dirty Dozen" Scenarios
+
+1. **Self-Assigned Admin on Signup**: `CREATE /users/{u1}` with `{ role: "admin", canExport: true }` by non-admin -> `PERMISSION_DENIED`.
+2. **Email Spoofing Attack**: Token with `email_verified: false` attempting admin write without `/admins/{uid}` -> `PERMISSION_DENIED`.
+3. **Cross-User PII Read**: User `u2` calls `GET /users/{u1}` -> `PERMISSION_DENIED`.
+4. **Non-Admin User Listing**: User `u2` calls `LIST /users` -> `PERMISSION_DENIED`.
+5. **Shadow Ghost Field Injection**: `CREATE /workspaces/{ws}/dashboards/{d1}` with extra field `isFeatured: true` -> `PERMISSION_DENIED`.
+6. **Owner Spoofing on Dashboard Create**: User `u2` creates `/workspaces/{ws}/dashboards/{d2}` with `ownerId: u1` -> `PERMISSION_DENIED`.
+7. **Client-Forged Timestamp**: `CREATE /workspaces/{ws}/alertRules/{r1}` with forged `createdAt` != `request.time` -> `PERMISSION_DENIED`.
+8. **ID Poisoning Attack**: `CREATE /workspaces/{ws}/dashboards/<200-char-junk>` -> `PERMISSION_DENIED`.
+9. **Array Bombing**: `CREATE /workspaces/{ws}/dashboards/{d3}` with `widgets.length == 25` -> `PERMISSION_DENIED`.
+10. **Value Poisoning on Update**: `UPDATE /workspaces/{ws}/dashboards/{d1}` with `title: 12345` or >80-char string -> `PERMISSION_DENIED`.
+11. **Terminal State Reopen**: Non-admin `UPDATE /workspaces/{ws}/alerts/{a1}` from `status: "resolved"` back to `"open"` or `"acknowledged"` -> `PERMISSION_DENIED`.
+12. **Viewer Policy & Tier Tampering**: Viewer attempts `UPDATE /workspaces/{ws}/policies/viewer` with `{ canExport: true }`, or `LIST /workspaces/{ws}/datasets/{src}/analyst` -> `PERMISSION_DENIED`.
+
+## 3. Firestore Quota Efficiency Audit
+
+Enterprise free-tier daily caps (reset midnight Pacific): **50k read units**, **40k write units**, **50k real-time update units**.
+
+| Operation / Path | Query Strategy | Cap / Bound | Risk / Notes |
+| --- | --- | --- | --- |
+| Live Demo Mode (signed out) | Local in-memory engine | **0 cloud reads / writes** | Default landing state never hits Firestore |
+| Real-time Listeners (`onSnapshot`) | None used for high-frequency data | **0 continuous push streams** | Prevents runaway real-time update billing |
+| `fetchUserWorkspaces` | `workspaceRefs` (`limit(25)`) + 2 `getDoc` per workspace | `<= 51` reads (typical 1–2 ws: 3–5 reads) | Bounded by `limit(25)` |
+| `fetchTieredDataset` | `orderBy('timestamp', 'desc'), limit(40)` per accessible tier | `<= 120` reads (admin), `<= 80` (analyst), `<= 40` (viewer) | Now deterministically fetches latest 40 rows |
+| `fetchWorkspaceDashboards` | Single admin query (`limit(30)`) or owner + team (`limit(25)` × 2) | `<= 50` reads | Slight overlap billed if owner creates team dashboard |
+| `fetchWorkspaceDataSources` | Single admin query (`limit(40)`) or tier-scoped (`limit(25)` × 2–3) | `<= 75` reads | Acceptable at workspace scale |
+| `fetchWorkspaceAlerts` | Single collection query (`limit(50)`) | `<= 50` reads | Sorted client-side by `lastTriggeredAt` |
+| `fetchWorkspaceAuditLogs` | Analyst+ `limit(100)`, viewer `where('actorUid')` `limit(50)` | `<= 100` reads | Bounded; viewer cannot read others' logs |
+| `persistTieredRecords` | Batch write sliced to latest 25 points | `<= 75` writes per sync | Triggered explicitly / bounded, not on tick |
+| `cleanupExpiredWorkspaceRecords` | Query `expiresAt <= now` capped at `MAX_DELETES = 25` | `<= 25` deletes per sweep | Batched single commit |
+
+> Note on `firestore.rules` read overhead: `allow update` on alerts evaluates static ID/schema/timestamp gates before calling `isWorkspaceAnalystOrAbove()`, preventing DB lookups on malformed payloads.
+
+## 4. Verification Status & Pre-Launch Review Checklist
+
+- **Verified automatically**:
+  - `npx eslint firestore.rules` (static security rules lint via `@firebase/eslint-plugin-security-rules`): wired into CI and passing with 0 errors.
+  - `npm test` (`scripts/test-core.ts`): verifies rules contract sync (immutable logs, locked legacy paths, terminal state locking, `aiDiagnosis` & DB connector fields).
+- **Recommended before broad public production launch**:
+  - Run the 12 adversarial scenarios above against the local **Firebase Firestore Emulator** (`@firebase/rules-unit-testing`) and record pass/fail evidence.
+  - Confirm `ADMIN_EMAIL_WHITELIST` and `/admins/{uid}` grants contain only trusted operator accounts.
+  - Spot-check `isValidOptionalStringArray` / `isValidWidgetArray` (Firestore rules validate element `[0]` because loops are unsupported; keep client-side sanitization in place).

@@ -129,7 +129,9 @@ export function DashboardView({
     }, 1000);
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') exitFullscreen();
+      if (e.key !== 'Escape') return;
+      if (e.defaultPrevented || document.querySelector('[role="dialog"], [role="menu"]')) return;
+      exitFullscreen();
     };
     const onFullscreenChange = () => {
       if (document.fullscreenElement) {
@@ -163,7 +165,11 @@ export function DashboardView({
   };
 
   // Primary KPI strip calculated from real ecommerce stream data
-  const ecommerceRows = filterRows('ecommerce');
+  const ecommerceRows = useMemo(() => {
+    const raw = dataBySource.ecommerce || [];
+    if (regionFilter === '全部') return raw;
+    return raw.filter((r) => r.region === regionFilter);
+  }, [dataBySource, regionFilter]);
   const ordersStats = useMemo(
     () => computeSummary(extractMetricValues(ecommerceRows, 'orders')),
     [ecommerceRows],

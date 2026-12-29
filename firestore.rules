@@ -951,7 +951,6 @@ service cloud.firestore {
 
         allow update: if isValidId(workspaceId)
           && isValidId(alertId)
-          && isWorkspaceAnalystOrAbove(workspaceId)
           && isValidAlertEvent(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().ruleId == existing().ruleId
@@ -959,14 +958,34 @@ service cloud.firestore {
           && (!('firstTriggeredAt' in existing()) || incoming().firstTriggeredAt == existing().firstTriggeredAt)
           && (!('dedupeKey' in existing()) || incoming().dedupeKey == existing().dedupeKey)
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'actualValue', 'severity', 'originalSeverity', 'message',
-            'incidentType', 'occurrenceCount', 'lastTriggeredAt', 'escalated',
-            'handledBy', 'handledByName', 'handledAt', 'resolvedAt', 'autoResolved',
-            'deliveryStatus', 'deliveryAttempts', 'lastDeliveryError', 'lastDeliveryAt',
-            'aiDiagnosis',
-            'updatedAt'
-          ]);
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && (
+            (existing().status != 'resolved'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'actualValue', 'severity', 'originalSeverity', 'message',
+                'incidentType', 'occurrenceCount', 'lastTriggeredAt', 'escalated',
+                'handledBy', 'handledByName', 'handledAt', 'resolvedAt', 'autoResolved',
+                'deliveryStatus', 'deliveryAttempts', 'lastDeliveryError', 'lastDeliveryAt',
+                'aiDiagnosis',
+                'updatedAt'
+              ]))
+            || (existing().status == 'resolved'
+              && incoming().status == 'resolved'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'deliveryStatus', 'deliveryAttempts', 'lastDeliveryError', 'lastDeliveryAt',
+                'aiDiagnosis',
+                'updatedAt'
+              ]))
+            || (isAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'actualValue', 'severity', 'originalSeverity', 'message',
+                'incidentType', 'occurrenceCount', 'lastTriggeredAt', 'escalated',
+                'handledBy', 'handledByName', 'handledAt', 'resolvedAt', 'autoResolved',
+                'deliveryStatus', 'deliveryAttempts', 'lastDeliveryError', 'lastDeliveryAt',
+                'aiDiagnosis',
+                'updatedAt'
+              ]))
+          );
 
         allow delete: if isValidId(workspaceId) && isValidId(alertId) && isWorkspaceAdmin(workspaceId);
 

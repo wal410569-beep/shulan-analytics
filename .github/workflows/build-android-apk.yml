@@ -46,10 +46,11 @@ jobs:
 
       - name: Prepare online shell config & icon
         shell: bash
+        env:
+          APP_URL: ${{ github.event.inputs.app_url }}
         run: |
           cp -f public/pwa-512x512.png android-kit/icon.png
-          TARGET_URL="${{ github.event.inputs.app_url }}"
-          TARGET_URL="$(echo "$TARGET_URL" | xargs | sed 's:/*$::')"
+          TARGET_URL="$(echo "${APP_URL:-}" | xargs | sed 's:/*$::')"
           if [[ -n "$TARGET_URL" ]]; then
             node android-kit/scripts/prepare-android.mjs sync-config --url "$TARGET_URL"
           else

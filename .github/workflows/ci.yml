@@ -28,6 +28,9 @@ jobs:
       - name: Type check
         run: npm run lint
 
+      - name: Security rules lint
+        run: npx eslint firestore.rules
+
       - name: Run core unit tests
         run: npm test
 

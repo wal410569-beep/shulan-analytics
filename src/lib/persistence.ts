@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -681,7 +682,11 @@ export async function fetchTieredDataset(
 
   try {
     const publicSnap = await getDocs(
-      query(collection(db, 'workspaces', safeWs, 'datasets', safeSrc, 'public'), limit(40)),
+      query(
+        collection(db, 'workspaces', safeWs, 'datasets', safeSrc, 'public'),
+        orderBy('timestamp', 'desc'),
+        limit(40),
+      ),
     );
     const merged = new Map<string, DataRecord>();
     publicSnap.docs.forEach((d) => {
@@ -703,7 +708,11 @@ export async function fetchTieredDataset(
 
     if (canReadAnalyst && merged.size > 0) {
       const analystSnap = await getDocs(
-        query(collection(db, 'workspaces', safeWs, 'datasets', safeSrc, 'analyst'), limit(40)),
+        query(
+          collection(db, 'workspaces', safeWs, 'datasets', safeSrc, 'analyst'),
+          orderBy('timestamp', 'desc'),
+          limit(40),
+        ),
       );
       analystSnap.docs.forEach((d) => {
         const data = d.data();
@@ -717,7 +726,11 @@ export async function fetchTieredDataset(
 
     if (canReadAdmin && merged.size > 0) {
       const adminSnap = await getDocs(
-        query(collection(db, 'workspaces', safeWs, 'datasets', safeSrc, 'admin'), limit(40)),
+        query(
+          collection(db, 'workspaces', safeWs, 'datasets', safeSrc, 'admin'),
+          orderBy('timestamp', 'desc'),
+          limit(40),
+        ),
       );
       adminSnap.docs.forEach((d) => {
         const data = d.data();
