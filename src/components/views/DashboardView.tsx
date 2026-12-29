@@ -697,7 +697,7 @@ export function DashboardView({
               <section
                 key={widget.id}
                 ref={idx === 0 ? firstChartContainerRef : undefined}
-                className={`group chart-card-enter dashboard-card-interactive bg-white border border-slate-200 rounded-xl p-5 flex flex-col  dark:bg-slate-900 dark:border-slate-800${
+                className={`group chart-card-enter dashboard-card-interactive bg-white border border-slate-200 rounded-xl p-5 flex flex-col dark:bg-slate-900 dark:border-slate-800 ${
                   isFull ? 'lg:col-span-2' : 'lg:col-span-1'
                 }`}
               >
@@ -765,7 +765,7 @@ export function DashboardView({
                         onClick={() => toggleSpan(widget.id)}
                         title={isFull ? '设为半宽' : '设为全宽'}
                         aria-label={isFull ? '设为半宽' : '设为全宽'}
-                        className={`p-1.5 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition-colors  dark:hover:text-slate-100 dark:hover:bg-slate-800${
+                        className={`p-1.5 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition-colors dark:hover:text-slate-100 dark:hover:bg-slate-800 ${
                           editMode ? 'text-slate-500 rounded dark:text-slate-400' : 'text-slate-400 rounded-md'
                         }`}
                       >
@@ -780,7 +780,7 @@ export function DashboardView({
                         onClick={() => onEditWidget(widget)}
                         title="编辑组件"
                         aria-label="编辑组件"
-                        className={`p-1.5 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition-colors  dark:hover:text-slate-100 dark:hover:bg-slate-800${
+                        className={`p-1.5 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition-colors dark:hover:text-slate-100 dark:hover:bg-slate-800 ${
                           editMode ? 'text-slate-500 rounded dark:text-slate-400' : 'text-slate-400 rounded-md'
                         }`}
                       >

@@ -455,7 +455,7 @@ export function OpsCenterView({
           >
             <span>{showTechBaseline ? '收起工程性能基线' : '查看工程性能基线与验证详情（高级）'}</span>
             <ChevronDown
-              className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200  dark:text-slate-400${
+              className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 dark:text-slate-400 ${
                 showTechBaseline ? 'rotate-180' : ''
               }`}
             />
@@ -493,6 +493,9 @@ export function OpsCenterView({
                 ))}
               </tbody>
             </table>
+            <div className="px-5 py-2.5 bg-slate-50/50 border-t border-slate-200 text-xs text-slate-500 dark:bg-slate-900/50 dark:border-slate-800 dark:text-slate-400">
+              部署边界说明：托管免费项目下，审计日志采用「仅追加、不可改删」规则，Webhook 幂等去重运行于单进程内存；如需服务端独占防伪审计与跨实例共享幂等，请升级为自有标准 Firebase/GCP 项目并配置服务端 IAM 权限。
+            </div>
           </div>
         )}
       </div>

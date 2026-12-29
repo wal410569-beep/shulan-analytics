@@ -16,10 +16,14 @@ async function getAuthHeaders(user: User): Promise<Record<string, string>> {
   };
 }
 
-export async function fetchServerSession(user: User): Promise<ServerAuthSession | null> {
+export async function fetchServerSession(
+  user: User,
+  workspaceId?: string,
+): Promise<ServerAuthSession | null> {
   try {
     const headers = await getAuthHeaders(user);
-    const res = await fetch('/api/auth/session', { method: 'GET', headers });
+    const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : '';
+    const res = await fetch(`/api/auth/session${qs}`, { method: 'GET', headers });
     if (!res.ok) return null;
     return (await res.json()) as ServerAuthSession;
   } catch {
@@ -36,6 +40,7 @@ export async function exportViaServer(
     fields: FieldDefinition[];
     maskedFields: string[];
     requestedTier: DataTier;
+    workspaceId?: string;
   },
 ): Promise<{ tierApplied: string; droppedFields: string[] }> {
   const headers = await getAuthHeaders(user);
@@ -86,6 +91,7 @@ export async function proxyExternalSourceOnServer(
     secretRef?: string;
     authHeaderType?: AuthHeaderType;
     cursor?: string;
+    workspaceId?: string;
   },
 ): Promise<{
   contentType: string;
@@ -102,6 +108,7 @@ export async function proxyExternalSourceOnServer(
       secretRef: options?.secretRef || undefined,
       authHeaderType: options?.authHeaderType || 'none',
       cursor: options?.cursor || undefined,
+      workspaceId: options?.workspaceId || undefined,
     }),
   });
   const data = (await res.json().catch(() => ({}))) as {
@@ -180,6 +187,7 @@ export async function deliverAlertWebhookOnServer(
     mode: 'auto' | 'manual_retry' | 'simulation';
     simulate?: boolean;
     simulateOutcome?: 'success' | 'retry_success' | 'fail';
+    deliveryId?: string;
   },
 ): Promise<{
   ok: boolean;
@@ -284,7 +292,10 @@ export async function previewDbSourceOnServer(
 
 export async function diagnoseAlertRootCauseOnServer(
   user: User,
-  payload: import('../types').AiDiagnosisRequestPayload & { actorName?: string },
+  payload: import('../types').AiDiagnosisRequestPayload & {
+    actorName?: string;
+    workspaceId?: string;
+  },
 ): Promise<import('../types').AiRootCauseDiagnosis> {
   const headers = await getAuthHeaders(user);
   const res = await fetch('/api/alerts/diagnose', {

@@ -13,6 +13,9 @@ import {
   type ZScoreEvaluation,
 } from '../types';
 import { clamp } from './format.ts';
+import { computePercentileR7, extractValidNumbers } from './sharedPrimitives.ts';
+
+export { computePercentileR7, extractValidNumbers };
 
 const CLUSTER_PALETTE = ['#2563EB', '#059669', '#D97706', '#7C3AED', '#0891B2'];
 
@@ -34,54 +37,9 @@ interface ZScoreOptions {
   minSamples?: number;
 }
 
-/**
- * Strictly extract finite numeric observations.
- * Ignores null, undefined, empty strings, booleans, NaN, and Infinity
- * so missing/blank cells are never coerced to 0.
- */
-export function extractValidNumbers(values: unknown[]): {
-  valid: number[];
-  ignoredCount: number;
-} {
-  const valid: number[] = [];
-  let ignoredCount = 0;
-  for (let i = 0; i < values.length; i += 1) {
-    const raw = values[i];
-    if (typeof raw === 'number' && Number.isFinite(raw)) {
-      valid.push(raw);
-    } else if (typeof raw === 'string' && raw.trim() !== '') {
-      const coerced = Number(raw);
-      if (Number.isFinite(coerced)) {
-        valid.push(coerced);
-      } else {
-        ignoredCount += 1;
-      }
-    } else {
-      ignoredCount += 1;
-    }
-  }
-  return { valid, ignoredCount };
-}
-
 export function extractMetricValues(records: DataRecord[], key: string): unknown[] {
   if (!key) return [];
   return records.map((r) => r[key]);
-}
-
-/**
- * R-7 linear interpolation quantile (matches NumPy, Pandas, R default, Excel PERCENTILE.INC).
- */
-export function computePercentileR7(sorted: number[], p: number): number {
-  const n = sorted.length;
-  if (n === 0) return 0;
-  if (n === 1) return sorted[0];
-  const clampedP = clamp(p, 0, 1);
-  const pos = clampedP * (n - 1);
-  const lo = Math.floor(pos);
-  const hi = Math.ceil(pos);
-  if (lo === hi) return sorted[lo];
-  const weight = pos - lo;
-  return sorted[lo] + weight * (sorted[hi] - sorted[lo]);
 }
 
 function computeVariance(values: number[], mean: number, mode: StdDevMode): number {
@@ -717,12 +675,25 @@ export function sanitizeId(raw: string): string {
   return cleaned || `id_${Date.now()}`;
 }
 
-function parseCsvRows(rawCsv: string): string[][] {
+const RESERVED_RECORD_KEYS = new Set([
+  'id',
+  'timestamp',
+  'label',
+  'region',
+  'category',
+  'isAnomaly',
+  'anomalyMetric',
+  'anomalyScore',
+]);
+
+function parseCsvRows(rawCsv: string): { rows: string[][]; error?: string } {
   const input = rawCsv.replace(/^\uFEFF/, '');
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
   let inQuotes = false;
+  let currentLine = 1;
+  let quoteStartLine = 1;
 
   for (let i = 0; i < input.length; i += 1) {
     const ch = input[i];
@@ -735,23 +706,37 @@ function parseCsvRows(rawCsv: string): string[][] {
           inQuotes = false;
         }
       } else {
-        field += ch;
+        if (ch === '\r') {
+          currentLine += 1;
+          if (input[i + 1] === '\n') {
+            field += '\n';
+            i += 1;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '\n') currentLine += 1;
+          field += ch;
+        }
       }
       continue;
     }
 
     if (ch === '"') {
       inQuotes = true;
+      quoteStartLine = currentLine;
     } else if (ch === ',') {
       row.push(field.trim());
       field = '';
     } else if (ch === '\r') {
       if (input[i + 1] === '\n') i += 1;
+      currentLine += 1;
       row.push(field.trim());
       field = '';
       if (row.some((c) => c.length > 0)) rows.push(row);
       row = [];
     } else if (ch === '\n') {
+      currentLine += 1;
       row.push(field.trim());
       field = '';
       if (row.some((c) => c.length > 0)) rows.push(row);
@@ -761,9 +746,16 @@ function parseCsvRows(rawCsv: string): string[][] {
     }
   }
 
+  if (inQuotes) {
+    return {
+      rows: [],
+      error: `CSV 第 ${quoteStartLine} 行存在未闭合的双引号，请检查文件格式。`,
+    };
+  }
+
   row.push(field.trim());
   if (row.some((c) => c.length > 0)) rows.push(row);
-  return rows;
+  return { rows };
 }
 
 function tryParseImportTimestamp(raw: unknown): string | null {
@@ -803,6 +795,7 @@ export function parseCsvOrJson(
   }
 
   let rows: Record<string, unknown>[] = [];
+  const headerWarnings: string[] = [];
 
   if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
     try {
@@ -828,11 +821,36 @@ export function parseCsvOrJson(
       return { records: [], fields: [], error: 'JSON 解析失败，请检查括号与引号格式。' };
     }
   } else {
-    const matrix = parseCsvRows(trimmed);
+    const csvParsed = parseCsvRows(trimmed);
+    if (csvParsed.error) {
+      return { records: [], fields: [], error: csvParsed.error };
+    }
+    const matrix = csvParsed.rows;
     if (matrix.length < 2) {
       return { records: [], fields: [], error: 'CSV 至少需要包含表头行和一行数据。' };
     }
-    const headers = matrix[0].map((h, idx) => h || `col_${idx + 1}`);
+    const usedHeaders = new Set<string>();
+    const renamedDuplicates: string[] = [];
+    const headers = matrix[0].map((h, idx) => {
+      const base = h || `col_${idx + 1}`;
+      if (!usedHeaders.has(base)) {
+        usedHeaders.add(base);
+        return base;
+      }
+      let suffix = 2;
+      while (usedHeaders.has(`${base}_${suffix}`)) {
+        suffix += 1;
+      }
+      const uniqueName = `${base}_${suffix}`;
+      usedHeaders.add(uniqueName);
+      renamedDuplicates.push(`${base}→${uniqueName}`);
+      return uniqueName;
+    });
+    if (renamedDuplicates.length > 0) {
+      headerWarnings.push(
+        `检测到重复表头，已自动重命名以避免丢列：${renamedDuplicates.slice(0, 6).join('、')}。`,
+      );
+    }
     rows = matrix.slice(1, 501).map((values) => {
       const obj: Record<string, unknown> = {};
       headers.forEach((header, idx) => {
@@ -892,25 +910,50 @@ export function parseCsvOrJson(
   let invalidNumericCount = 0;
   let missingNumericCount = 0;
   let parsedTimestampCount = 0;
+  let invalidTimestampOverrideCount = 0;
+  const protectedKeyCollisions = new Set<string>();
   const baseMs = Date.now();
   const cappedRows = rows.slice(0, 200);
 
   const records: DataRecord[] = cappedRows.map((row, idx) => {
     const rawTsCandidate = timestampKey ? row[timestampKey] : row[labelKey];
     const parsedIso = tryParseImportTimestamp(rawTsCandidate);
-    if (parsedIso) parsedTimestampCount += 1;
+    if (parsedIso) {
+      parsedTimestampCount += 1;
+    } else if (
+      timestampKey &&
+      timestampKey === 'timestamp' &&
+      rawTsCandidate !== null &&
+      rawTsCandidate !== undefined &&
+      String(rawTsCandidate).trim() !== ''
+    ) {
+      invalidTimestampOverrideCount += 1;
+    }
     const labelVal = String(row[labelKey] ?? `记录 ${idx + 1}`);
     const regionVal = String(row['region'] ?? row['区域'] ?? '默认');
     const categoryVal = String(row['category'] ?? row['分类'] ?? '导入数据');
-    const out: DataRecord = {
+    const canonical: DataRecord = {
       id: `imp_${idx + 1}`,
       timestamp: parsedIso || new Date(baseMs - (cappedRows.length - idx) * 60000).toISOString(),
       label: labelVal,
       region: regionVal,
       category: categoryVal,
     };
+    const out: DataRecord = { ...canonical };
     fields.forEach((f) => {
       const v = row[f.key];
+      if (RESERVED_RECORD_KEYS.has(f.key)) {
+        if (f.key === 'id' || f.key === 'isAnomaly' || f.key === 'anomalyMetric' || f.key === 'anomalyScore') {
+          protectedKeyCollisions.add(f.key);
+          if (v !== undefined && v !== null && String(v).trim() !== '') {
+            out[`raw_${f.key}`] = String(v);
+          }
+        } else if (f.key === 'timestamp' && !parsedIso && v !== undefined && v !== null && String(v).trim() !== '') {
+          protectedKeyCollisions.add(f.key);
+          out.raw_timestamp = String(v);
+        }
+        return;
+      }
       if (f.isNumeric) {
         if (typeof v === 'number' && Number.isFinite(v)) {
           out[f.key] = v;
@@ -930,17 +973,36 @@ export function parseCsvOrJson(
         out[f.key] = v !== undefined && v !== null ? String(v) : '';
       }
     });
+    // Guarantee canonical keys can never be clobbered by input data.
+    out.id = canonical.id;
+    out.timestamp = canonical.timestamp;
+    out.label = canonical.label;
+    out.region = canonical.region;
+    out.category = canonical.category;
     return out;
   });
 
   const timestampMode: 'parsed' | 'synthetic' =
     parsedTimestampCount > 0 ? 'parsed' : 'synthetic';
-  const warnings: string[] = [];
+  const warnings: string[] = [...headerWarnings];
   if (invalidNumericCount > 0) {
     warnings.push(`检测到 ${invalidNumericCount} 个非法非空数值，已留空并计入忽略项（不再静默转为 0）。`);
   }
   if (missingNumericCount > 0) {
     warnings.push(`检测到 ${missingNumericCount} 个缺失数值，统计时将自动忽略。`);
+  }
+  if (invalidTimestampOverrideCount > 0) {
+    warnings.push(
+      `检测到 ${invalidTimestampOverrideCount} 条无法解析的 timestamp 值，已保留原始值于 raw_timestamp 并使用规范合成时间。`,
+    );
+  }
+  if (protectedKeyCollisions.size > 0) {
+    const others = Array.from(protectedKeyCollisions).filter((k) => k !== 'timestamp');
+    if (others.length > 0) {
+      warnings.push(
+        `检测到输入包含系统保留字段（${others.join('、')}），已保护规范字段并将原始值存入 raw_* 列。`,
+      );
+    }
   }
   if (timestampMode === 'synthetic') {
     warnings.push('未识别到可解析的时间列，已按导入前分钟序列生成合成时间。');

@@ -12,6 +12,12 @@ import {
 } from '../src/lib/stats';
 import { isIpBlocked } from '../src/lib/netGuard';
 import {
+  parseWorkspaceRoleFromFirestoreDoc,
+  ProxyConcurrencyLimiter,
+  resolveEffectiveServerTier,
+  resolveStableDeliveryId,
+} from '../src/lib/serverGuards';
+import {
   computeBackoffMs,
   computePublicRollups,
   redactSensitivePreview,
@@ -403,8 +409,10 @@ test('neutralizeCsvCell 拦截常规、前置空白、控制字符及全角公�
   assert.equal(neutralizeCsvCell('含"引号,值'), '"含""引号,值"');
 
   const serverText = fs.readFileSync(path.resolve('server.ts'), 'utf8');
-  assert.match(serverText, /CSV_FORMULA_TRIGGER_RE/);
-  assert.match(serverText, /function neutralizeCsvCell/);
+  const sharedText = fs.readFileSync(path.resolve('src/lib/sharedPrimitives.ts'), 'utf8');
+  assert.match(sharedText, /CSV_FORMULA_TRIGGER_RE/);
+  assert.match(serverText, /from '\.\/src\/lib\/sharedPrimitives\.ts'/);
+  assert.match(serverText, /neutralizeCsvCell/);
 });
 
 console.log('\n[7/7] 线性回归与趋势预测测试 (stats.ts)');
@@ -873,7 +881,8 @@ test('netGuard.isIpBlocked 拦截全部非单播及各类 IPv4-mapped IPv6 地�
 test('server.ts 保持管理员白名单 403 门禁与 pinnedHttpRequest 调用', () => {
   const serverText = fs.readFileSync(path.resolve('server.ts'), 'utf8');
   assert.match(serverText, /from '\.\/src\/lib\/netGuard\.ts'/);
-  assert.match(serverText, /MAX_CONCURRENT_PROXY_REQUESTS/);
+  assert.match(serverText, /ProxyConcurrencyLimiter/);
+  assert.match(serverText, /perUserMax/);
   assert.match(serverText, /pinnedHttpRequest/);
   assert.match(serverText, /session\.isEnvWhitelistedAdmin/);
   assert.match(serverText, /authHeaderType !== 'none'/);
@@ -1023,6 +1032,157 @@ test('Tailwind v4 双主题配置与本地全量导出/白名单提示契约完�
 
   const alertsText = fs.readFileSync(path.resolve('src/components/views/AlertsView.tsx'), 'utf8');
   assert.match(alertsText, /ADMIN_EMAIL_WHITELIST/);
+});
+
+console.log('\n[14/14] 复核报告缺陷修复回归测试 (D-01/02/06/07/08/09/10)');
+test('parseCsvOrJson 拦截未闭合引号并返回带行号错误 (D-08)', () => {
+  const broken = 'timestamp,note\n2026-12-01T00:00:00Z,"unterminated';
+  const res = parseCsvOrJson(broken);
+  assert.equal(res.records.length, 0);
+  assert.ok(res.error && res.error.includes('第 2 行') && res.error.includes('未闭合'));
+});
+
+test('parseCsvOrJson 自动重命名重复表头并告警避免丢列 (D-09)', () => {
+  const dup = 'a,a,b\n1,2,3\n4,5,6';
+  const res = parseCsvOrJson(dup);
+  assert.equal(res.error, undefined);
+  assert.equal(res.records[0]['a'], 1);
+  assert.equal(res.records[0]['a_2'], 2);
+  assert.equal(res.records[0]['b'], 3);
+  assert.ok(res.warnings?.some((w) => w.includes('重复表头')));
+});
+
+test('parseCsvOrJson 保护 timestamp/id/isAnomaly 规范字段不被输入覆盖 (D-06)', () => {
+  const csv = 'id,timestamp,isAnomaly,orders\nevil_id,bad-time,true,120';
+  const csvRes = parseCsvOrJson(csv);
+  assert.equal(csvRes.records[0].id, 'imp_1');
+  assert.equal(csvRes.timestampMode, 'synthetic');
+  assert.equal(Number.isNaN(Date.parse(csvRes.records[0].timestamp)), false);
+  assert.equal(csvRes.records[0].isAnomaly, undefined);
+  assert.equal(csvRes.records[0].raw_id, 'evil_id');
+  assert.equal(csvRes.records[0].raw_timestamp, 'bad-time');
+  assert.ok(csvRes.warnings?.some((w) => w.includes('raw_timestamp')));
+
+  const json = JSON.stringify([
+    { id: 'spoofed', timestamp: 'not-a-date', isAnomaly: true, orders: 42 },
+  ]);
+  const jsonRes = parseCsvOrJson(json);
+  assert.equal(jsonRes.records[0].id, 'imp_1');
+  assert.equal(jsonRes.timestampMode, 'synthetic');
+  assert.equal(jsonRes.records[0].isAnomaly, undefined);
+  assert.equal(jsonRes.records[0].raw_id, 'spoofed');
+  assert.equal(jsonRes.records[0].orders, 42);
+});
+
+test('resolveStableDeliveryId 复用合法标识并拒绝非法值 (D-07)', () => {
+  assert.equal(
+    resolveStableDeliveryId('dlv_al123_retry', () => 'fallback_1'),
+    'dlv_al123_retry',
+  );
+  assert.equal(
+    resolveStableDeliveryId('bad id with spaces!', () => 'fallback_2'),
+    'fallback_2',
+  );
+  assert.equal(resolveStableDeliveryId(undefined, () => 'fallback_3'), 'fallback_3');
+});
+
+test('ProxyConcurrencyLimiter 按用户与工作区隔离并发且释放后无残留 (D-10)', () => {
+  const limiter = new ProxyConcurrencyLimiter({
+    globalMax: 4,
+    perUserMax: 2,
+    perWorkspaceMax: 2,
+  });
+  const u1a = limiter.acquire('u1', 'wsA');
+  const u1b = limiter.acquire('u1', 'wsA');
+  assert.equal(u1a.ok, true);
+  assert.equal(u1b.ok, true);
+
+  const u1c = limiter.acquire('u1', 'wsA');
+  assert.equal(u1c.ok, false);
+  if (!u1c.ok) assert.equal(u1c.scope, 'user');
+
+  // Another user in another workspace is NOT blocked by u1
+  const u2a = limiter.acquire('u2', 'wsB');
+  assert.equal(u2a.ok, true);
+
+  // Another user in wsA IS limited by workspace cap
+  const u3wsA = limiter.acquire('u3', 'wsA');
+  assert.equal(u3wsA.ok, false);
+  if (!u3wsA.ok) assert.equal(u3wsA.scope, 'workspace');
+
+  if (u1a.ok) u1a.release();
+  if (u1b.ok) u1b.release();
+  if (u2a.ok) u2a.release();
+  const snap = limiter.getSnapshot();
+  assert.equal(snap.globalActive, 0);
+  assert.equal(snap.trackedUsers, 0);
+  assert.equal(snap.trackedWorkspaces, 0);
+});
+
+test('工作区角色文档解析与服务端 tier 映射默认安全回落 (D-02)', () => {
+  assert.equal(
+    parseWorkspaceRoleFromFirestoreDoc({ fields: { role: { stringValue: 'analyst' } } }),
+    'analyst',
+  );
+  assert.equal(
+    parseWorkspaceRoleFromFirestoreDoc({ fields: { role: { stringValue: 'owner' } } }),
+    null,
+  );
+  assert.equal(resolveEffectiveServerTier(true, null), 'admin');
+  assert.equal(resolveEffectiveServerTier(false, 'admin'), 'admin');
+  assert.equal(resolveEffectiveServerTier(false, 'analyst'), 'analyst');
+  assert.equal(resolveEffectiveServerTier(false, 'viewer'), 'public');
+  assert.equal(resolveEffectiveServerTier(false, null), 'public');
+});
+
+test('package-lock.json 与 package.json 保持同步 (D-01)', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as {
+    name: string;
+    version: string;
+    engines?: { node?: string };
+    dependencies: Record<string, string>;
+  };
+  const lock = JSON.parse(fs.readFileSync(path.resolve('package-lock.json'), 'utf8')) as {
+    name: string;
+    version: string;
+    packages: Record<string, { version?: string; dependencies?: Record<string, string> }>;
+  };
+  assert.equal(lock.name, pkg.name);
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages['']?.dependencies?.['ipaddr.js'], pkg.dependencies['ipaddr.js']);
+  assert.ok(lock.packages['node_modules/ipaddr.js']?.version?.startsWith('2.'));
+  assert.ok(pkg.engines?.node);
+});
+
+test('前后端复用 sharedPrimitives 且组件无粘连动态 Tailwind 类名', () => {
+  const serverText = fs.readFileSync(path.resolve('server.ts'), 'utf8');
+  const statsText = fs.readFileSync(path.resolve('src/lib/stats.ts'), 'utf8');
+  const exportText = fs.readFileSync(path.resolve('src/lib/exportUtils.ts'), 'utf8');
+  assert.match(serverText, /from '\.\/src\/lib\/sharedPrimitives\.ts'/);
+  assert.match(statsText, /from '\.\/sharedPrimitives\.ts'/);
+  assert.match(exportText, /from '\.\/sharedPrimitives\.ts'/);
+  assert.doesNotMatch(serverText, /function neutralizeCsvCell\(/);
+  assert.doesNotMatch(serverText, /function computePercentileR7\(/);
+
+  const scanDir = (dir: string): string[] => {
+    const out: string[] = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...scanDir(full));
+      else if (entry.name.endsWith('.tsx')) out.push(full);
+    }
+    return out;
+  };
+  const fusedHits: string[] = [];
+  for (const file of scanDir(path.resolve('src'))) {
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+    lines.forEach((line, i) => {
+      if (/className=\{`[^`]*[^ $]\$\{/.test(line)) {
+        fusedHits.push(`${path.relative(process.cwd(), file)}:${i + 1}`);
+      }
+    });
+  }
+  assert.deepEqual(fusedHits, []);
 });
 
 console.log(`\n测试汇总: 通过 ${passed} 项，失败 ${failed} 项\n`);

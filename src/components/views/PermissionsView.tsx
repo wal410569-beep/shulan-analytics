@@ -239,7 +239,7 @@ export function PermissionsView({
             >
               <span>{showTechPaths ? '隐藏底层隔离路径' : '查看底层隔离路径'}</span>
               <ChevronDown
-                className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200  dark:text-slate-400${
+                className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 dark:text-slate-400 ${
                   showTechPaths ? 'rotate-180' : ''
                 }`}
               />

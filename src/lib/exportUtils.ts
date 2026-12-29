@@ -1,6 +1,9 @@
 import type { DataRecord, FieldDefinition } from '../types';
 import { computeSummary, extractMetricValues, maskFieldValue } from './stats';
 import { formatDateTime } from './format.ts';
+import { neutralizeCsvCell } from './sharedPrimitives.ts';
+
+export { neutralizeCsvCell };
 
 function downloadTimestamped(blob: Blob, prefix: string, ext: string): void {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -12,16 +15,6 @@ function downloadTimestamped(blob: Blob, prefix: string, ext: string): void {
   anchor.click();
   document.body.removeChild(anchor);
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-// Neutralizes spreadsheet formula injection including leading whitespace,
-// control characters, and full-width formula trigger characters.
-const CSV_FORMULA_TRIGGER_RE = /^[\s\u0000-\u001F\uFEFF]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20\uFF5C|]/;
-
-export function neutralizeCsvCell(value: string | number | boolean | null | undefined): string {
-  const raw = value === undefined || value === null ? '' : String(value);
-  const str = CSV_FORMULA_TRIGGER_RE.test(raw) || /^[\t\r\n]/.test(raw) ? `'${raw}` : raw;
-  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 
 export function exportWorkspaceBackupJson(snapshot: {

@@ -279,6 +279,8 @@ export default function App() {
   const [rules, setRules] = useState<AlertRuleConfig[]>(DEFAULT_ALERT_RULES);
   const [alerts, setAlerts] = useState<AlertEventRecord[]>([]);
   const [deliveriesByAlert, setDeliveriesByAlert] = useState<Record<string, AlertDeliveryLogRecord[]>>({});
+  const deliveriesRef = useRef<Record<string, AlertDeliveryLogRecord[]>>({});
+  deliveriesRef.current = deliveriesByAlert;
   const [focusedAlertId, setFocusedAlertId] = useState<string | null>(null);
   const alertsRef = useRef<AlertEventRecord[]>([]);
   useEffect(() => {
@@ -819,8 +821,17 @@ export default function App() {
       const shouldSimulate = mode === 'simulation' || !targetUrl || Boolean(simulateOutcome);
       const nextAttemptBase = (alert.deliveryAttempts ?? 0) + 1;
 
+      const previousRealDelivery = (deliveriesRef.current[alert.id] || []).find(
+        (d) => d.deliveryId && d.mode !== 'simulation',
+      );
+      const stableRetryId =
+        mode === 'manual_retry'
+          ? previousRealDelivery?.deliveryId || `dlv_${sanitizeId(alert.id).slice(0, 48)}_retry`
+          : undefined;
+
       let ok = false;
-      let deliveryId = sanitizeId(`dlv_${Date.now()}_${Math.floor(Math.random() * 10000)}`);
+      let deliveryId =
+        stableRetryId || sanitizeId(`dlv_${Date.now()}_${Math.floor(Math.random() * 10000)}`);
       let attempts = 1;
       let httpStatus = 200;
       let durationMs = 18;
@@ -841,6 +852,7 @@ export default function App() {
             mode: shouldSimulate ? 'simulation' : mode,
             simulate: shouldSimulate,
             simulateOutcome: simulateOutcome || 'retry_success',
+            deliveryId: shouldSimulate ? undefined : stableRetryId,
           });
           ok = res.ok;
           deliveryId = res.deliveryId;
@@ -1096,6 +1108,7 @@ export default function App() {
             secretRef: source.secretRef,
             authHeaderType: source.authHeaderType,
             cursor: existingCp.cursor || undefined,
+            workspaceId: activeWorkspace.isDefaultLocal ? undefined : activeWorkspace.id,
           });
           rawBodyText = proxied.body;
           if (proxied.nextCursor) nextCursor = proxied.nextCursor;
@@ -2197,6 +2210,7 @@ export default function App() {
       const diagnosis = await diagnoseAlertRootCauseOnServer(user, {
         ...payload,
         actorName,
+        workspaceId: activeWorkspace.isDefaultLocal ? undefined : activeWorkspace.id,
       });
       const iso = new Date().toISOString();
       setAlerts((prev) =>
@@ -2530,6 +2544,7 @@ export default function App() {
         canExport={canExport}
         roleLabel={ROLE_LABELS[effectiveRole]}
         requestedTier={activeTier}
+        workspaceId={activeWorkspace.isDefaultLocal ? undefined : activeWorkspace.id}
         chartContainerRef={chartElRef.current}
         onExported={(format, srcName, detail) =>
           recordAuditLog(

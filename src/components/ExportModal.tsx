@@ -38,6 +38,7 @@ interface ExportModalProps {
   canExport: boolean;
   roleLabel: string;
   requestedTier: DataTier;
+  workspaceId?: string;
   chartContainerRef: HTMLElement | null;
   onExported?: (format: 'csv' | 'json' | 'md' | 'png', sourceName: string, detail?: string) => void;
 }
@@ -55,6 +56,7 @@ export function ExportModal({
   canExport,
   roleLabel,
   requestedTier,
+  workspaceId,
   chartContainerRef,
   onExported,
 }: ExportModalProps) {
@@ -103,6 +105,7 @@ export function ExportModal({
           fields,
           maskedFields,
           requestedTier,
+          workspaceId,
         });
         const tierLabel =
           DATA_TIER_LABELS[res.tierApplied as DataTier] || res.tierApplied;

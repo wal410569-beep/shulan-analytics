@@ -31,6 +31,19 @@ import {
   pinnedHttpRequest,
   resolveSafeExternalHost,
 } from './src/lib/netGuard.ts';
+import {
+  isValidFirestoreDocSegment,
+  parseWorkspaceRoleFromFirestoreDoc,
+  ProxyConcurrencyLimiter,
+  resolveEffectiveServerTier,
+  resolveStableDeliveryId,
+  type GuardWorkspaceRole,
+} from './src/lib/serverGuards.ts';
+import {
+  computePercentileR7,
+  extractValidNumbers,
+  neutralizeCsvCell,
+} from './src/lib/sharedPrimitives.ts';
 import type { DbHealthCheckResult, DbPreviewResult, DbSslMode } from './src/types.ts';
 
 type RawBodyRequest = Request & { rawBody?: Buffer };
@@ -385,16 +398,22 @@ function verifyAndValidateWebhookEvent(params: {
   };
 }
 
-function loadFirebaseProjectId(): string {
+function loadFirebaseConfig(): { projectId: string; firestoreDatabaseId: string } {
   const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-  const raw = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { projectId?: string };
+  const raw = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
+    projectId?: string;
+    firestoreDatabaseId?: string;
+  };
   if (!raw.projectId) {
     throw new Error('Missing projectId in firebase-applet-config.json');
   }
-  return raw.projectId;
+  return {
+    projectId: raw.projectId,
+    firestoreDatabaseId: raw.firestoreDatabaseId || '(default)',
+  };
 }
 
-const projectId = loadFirebaseProjectId();
+const { projectId, firestoreDatabaseId } = loadFirebaseConfig();
 const adminApp = getApps().length ? getApp() : initializeApp({ projectId });
 const adminAuth = getAuth(adminApp);
 
@@ -560,6 +579,55 @@ async function verifyRequestAuth(req: Request): Promise<VerifiedSession | null> 
   }
 }
 
+async function fetchCallerWorkspaceRole(
+  idToken: string,
+  rawWorkspaceId: unknown,
+  uid: string,
+): Promise<GuardWorkspaceRole | null> {
+  if (!isValidFirestoreDocSegment(rawWorkspaceId) || !isValidFirestoreDocSegment(uid)) {
+    return null;
+  }
+  const dbSegment = encodeURIComponent(firestoreDatabaseId);
+  const wsSegment = encodeURIComponent(rawWorkspaceId);
+  const uidSegment = encodeURIComponent(uid);
+  const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${dbSegment}/documents/workspaces/${wsSegment}/members/${uidSegment}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${idToken}` },
+      signal: controller.signal,
+    });
+    if (!resp.ok) return null;
+    const json = (await resp.json()) as unknown;
+    return parseWorkspaceRoleFromFirestoreDoc(json);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function resolveRequestSessionTier(
+  req: Request,
+  session: VerifiedSession,
+  rawWorkspaceId: unknown,
+): Promise<{ maxTier: DataTier; workspaceRole: GuardWorkspaceRole | null }> {
+  if (session.isEnvWhitelistedAdmin) {
+    return { maxTier: 'admin', workspaceRole: 'admin' };
+  }
+  const token = extractBearerToken(req);
+  if (!token || !isValidFirestoreDocSegment(rawWorkspaceId)) {
+    return { maxTier: session.maxServerTier, workspaceRole: null };
+  }
+  const workspaceRole = await fetchCallerWorkspaceRole(token, rawWorkspaceId, session.uid);
+  return {
+    maxTier: resolveEffectiveServerTier(session.isEnvWhitelistedAdmin, workspaceRole),
+    workspaceRole,
+  };
+}
+
 function stripFieldsForTier(
   record: Record<string, unknown>,
   tier: DataTier,
@@ -588,45 +656,9 @@ function sanitizeTierRequest(requested: unknown, maxAllowed: DataTier): DataTier
   return rank[target] <= rank[maxAllowed] ? target : maxAllowed;
 }
 
-const CSV_FORMULA_TRIGGER_RE = /^[\s\u0000-\u001F\uFEFF]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20\uFF5C|]/;
-
-function neutralizeCsvCell(value: unknown): string {
-  const raw = value === undefined || value === null ? '' : String(value);
-  const safe = CSV_FORMULA_TRIGGER_RE.test(raw) || /^[\t\r\n]/.test(raw) ? `'${raw}` : raw;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
 function sanitizeFileName(name: string): string {
   const cleaned = name.replace(/[^\w\u4e00-\u9fa5\-_]/g, '_').slice(0, 48);
   return cleaned || 'dataset';
-}
-
-function computePercentileR7(sorted: number[], p: number): number {
-  const n = sorted.length;
-  if (n === 0) return 0;
-  if (n === 1) return sorted[0];
-  const clamped = Math.max(0, Math.min(1, p));
-  const pos = clamped * (n - 1);
-  const lo = Math.floor(pos);
-  const hi = Math.ceil(pos);
-  return lo === hi ? sorted[lo] : sorted[lo] + (pos - lo) * (sorted[hi] - sorted[lo]);
-}
-
-function extractValidNumbers(values: unknown[]): { valid: number[]; ignoredCount: number } {
-  const valid: number[] = [];
-  let ignoredCount = 0;
-  for (const raw of values) {
-    if (typeof raw === 'number' && Number.isFinite(raw)) {
-      valid.push(raw);
-    } else if (typeof raw === 'string' && raw.trim() !== '') {
-      const coerced = Number(raw);
-      if (Number.isFinite(coerced)) valid.push(coerced);
-      else ignoredCount += 1;
-    } else {
-      ignoredCount += 1;
-    }
-  }
-  return { valid, ignoredCount };
 }
 
 function computeSummary(values: unknown[]) {
@@ -796,13 +828,19 @@ async function createApp(): Promise<express.Express> {
       res.status(401).json({ error: '登录令牌无效或已过期' });
       return;
     }
+    const { maxTier, workspaceRole } = await resolveRequestSessionTier(
+      req,
+      session,
+      req.query?.workspaceId,
+    );
     res.json({
       uid: session.uid,
       email: session.email,
       emailVerified: session.emailVerified,
       isEnvWhitelistedAdmin: session.isEnvWhitelistedAdmin,
       hasEnvWhitelist: getAdminWhitelist().size > 0,
-      maxServerTier: session.maxServerTier,
+      workspaceRole,
+      maxServerTier: maxTier,
       claimsVerified: true,
     });
   });
@@ -817,12 +855,14 @@ async function createApp(): Promise<express.Express> {
       records?: unknown;
       requestedTier?: unknown;
       maskedFields?: unknown;
+      workspaceId?: unknown;
     };
     if (!Array.isArray(body?.records) || body.records.length > 200) {
       res.status(400).json({ error: 'records 必须是长度不超过 200 的数组' });
       return;
     }
-    const effectiveTier = sanitizeTierRequest(body.requestedTier, session.maxServerTier);
+    const { maxTier } = await resolveRequestSessionTier(req, session, body.workspaceId);
+    const effectiveTier = sanitizeTierRequest(body.requestedTier, maxTier);
     const extraMasked = new Set(
       Array.isArray(body.maskedFields)
         ? body.maskedFields.slice(0, 30).map((f) => String(f))
@@ -854,6 +894,7 @@ async function createApp(): Promise<express.Express> {
       fields?: unknown;
       maskedFields?: unknown;
       requestedTier?: unknown;
+      workspaceId?: unknown;
     };
     const format = body?.format === 'csv' || body?.format === 'json' || body?.format === 'md'
       ? body.format
@@ -872,7 +913,8 @@ async function createApp(): Promise<express.Express> {
         ? body.maskedFields.slice(0, 30).map((f) => String(f))
         : [],
     );
-    const effectiveTier = sanitizeTierRequest(body.requestedTier, session.maxServerTier);
+    const { maxTier } = await resolveRequestSessionTier(req, session, body.workspaceId);
+    const effectiveTier = sanitizeTierRequest(body.requestedTier, maxTier);
     const blockedKeys = new Set<string>(extraMasked);
     if (effectiveTier === 'public') {
       ANALYST_FIELD_KEYS.forEach((k) => blockedKeys.add(k));
@@ -984,8 +1026,11 @@ async function createApp(): Promise<express.Express> {
     res.send(mdLines.join('\n'));
   });
 
-  let activeProxyRequests = 0;
-  const MAX_CONCURRENT_PROXY_REQUESTS = 10;
+  const proxyLimiter = new ProxyConcurrencyLimiter({
+    globalMax: 10,
+    perUserMax: 3,
+    perWorkspaceMax: 5,
+  });
   const MAX_PROXY_BODY_BYTES = 512 * 1024;
 
   app.post('/api/sources/proxy', apiRateLimiter, async (req: Request, res: Response) => {
@@ -999,6 +1044,7 @@ async function createApp(): Promise<express.Express> {
       res.status(400).json({ error: '请提供有效的外部数据 URL' });
       return;
     }
+    const rawWorkspaceId = typeof req.body?.workspaceId === 'string' ? req.body.workspaceId.trim() : undefined;
     const authHeaderType: AuthHeaderType =
       req.body?.authHeaderType === 'bearer' || req.body?.authHeaderType === 'apiKey'
         ? req.body.authHeaderType
@@ -1015,8 +1061,9 @@ async function createApp(): Promise<express.Express> {
       return;
     }
 
-    if (activeProxyRequests >= MAX_CONCURRENT_PROXY_REQUESTS) {
-      res.status(429).json({ error: '当前代理并发请求已达上限，请稍后重试' });
+    const lease = proxyLimiter.acquire(session.uid, rawWorkspaceId);
+    if (!lease.ok) {
+      res.status(429).json({ error: lease.message });
       return;
     }
 
@@ -1027,10 +1074,12 @@ async function createApp(): Promise<express.Express> {
     if (authHeaderType !== 'none' && hasSecretRef) {
       const resolved = resolveRestrictedSecret('INGEST_SECRET_', rawSecretRef);
       if (!resolved.validRef || !resolved.envName) {
+        lease.release();
         res.status(400).json({ error: 'secretRef 仅允许 2-40 位大写字母、数字或下划线' });
         return;
       }
       if (!resolved.value) {
+        lease.release();
         res.status(400).json({
           error: `服务端未配置密钥环境变量 ${resolved.envName}，请先在服务端 Secrets 中配置后再启用鉴权拉取`,
         });
@@ -1044,12 +1093,12 @@ async function createApp(): Promise<express.Express> {
       secretInjected = true;
     }
 
-    activeProxyRequests += 1;
     try {
       const target = await assertSafeExternalUrl(rawUrl);
       if (rawCursor) {
         target.url.searchParams.set('cursor', rawCursor);
       }
+      const { maxTier } = await resolveRequestSessionTier(req, session, rawWorkspaceId);
       const response = await pinnedHttpRequest({
         target,
         method: 'GET',
@@ -1086,7 +1135,7 @@ async function createApp(): Promise<express.Express> {
       res.json({
         contentType,
         body: text,
-        tierApplied: session.maxServerTier,
+        tierApplied: maxTier,
         secretInjected,
         nextCursor: nextCursor || undefined,
       });
@@ -1095,7 +1144,7 @@ async function createApp(): Promise<express.Express> {
         error: err instanceof Error ? err.message : '代理请求失败',
       });
     } finally {
-      activeProxyRequests = Math.max(0, activeProxyRequests - 1);
+      lease.release();
     }
   });
 
@@ -1705,10 +1754,15 @@ async function createApp(): Promise<express.Express> {
       mode?: unknown;
       simulate?: unknown;
       simulateOutcome?: unknown;
+      deliveryId?: unknown;
     };
     const alertId = typeof body?.alertId === 'string' ? sanitizeIncomingId(body.alertId) : `al_${Date.now()}`;
-    const deliveryId = `dlv_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
     const mode = body?.mode === 'manual_retry' || body?.mode === 'simulation' ? body.mode : 'auto';
+    const deliveryId = resolveStableDeliveryId(body?.deliveryId, () =>
+      mode === 'manual_retry'
+        ? `dlv_${sanitizeIncomingId(alertId).slice(0, 48)}_retry`
+        : `dlv_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    );
     const startMs = Date.now();
 
     // Deterministic simulation path for safe acceptance testing without external traffic
@@ -2107,17 +2161,22 @@ async function createApp(): Promise<express.Express> {
     }
 
     const payload = validated.data;
+    const { maxTier } = await resolveRequestSessionTier(
+      req,
+      session,
+      (req.body as { workspaceId?: unknown } | undefined)?.workspaceId,
+    );
     if (ADMIN_FIELD_KEYS.has(payload.metricKey)) {
       res.status(403).json({ error: '受限敏感字段无法提交至智能诊断分析' });
       return;
     }
-    if (ANALYST_FIELD_KEYS.has(payload.metricKey) && session.maxServerTier === 'public') {
+    if (ANALYST_FIELD_KEYS.has(payload.metricKey) && maxTier === 'public') {
       res.status(403).json({ error: '当前账号权限不足以诊断该经营敏感指标' });
       return;
     }
     const safeCorrelated = payload.correlatedMetrics.filter((m) => {
       if (ADMIN_FIELD_KEYS.has(m.key)) return false;
-      if (ANALYST_FIELD_KEYS.has(m.key) && session.maxServerTier === 'public') return false;
+      if (ANALYST_FIELD_KEYS.has(m.key) && maxTier === 'public') return false;
       return true;
     });
 

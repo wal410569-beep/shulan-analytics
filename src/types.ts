@@ -495,6 +495,7 @@ export interface ServerAuthSession {
   emailVerified: boolean;
   isEnvWhitelistedAdmin: boolean;
   hasEnvWhitelist: boolean;
+  workspaceRole?: WorkspaceRole | null;
   maxServerTier: DataTier;
   claimsVerified: boolean;
 }
