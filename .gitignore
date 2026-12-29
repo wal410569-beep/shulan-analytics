@@ -13,3 +13,4 @@ android-kit/release.keystore
 android-kit/android/
 android-kit/dist/
 android-kit/node_modules/
+public/assets/aistudio/
