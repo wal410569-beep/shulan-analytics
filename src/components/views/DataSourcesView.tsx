@@ -69,6 +69,8 @@ interface DataSourcesViewProps {
   rollups: MetricRollupRecord[];
   canManageSources: boolean;
   isSignedIn: boolean;
+  isEnvWhitelistedAdmin?: boolean;
+  hasEnvWhitelist?: boolean;
   currentUserId: string;
   onAddSource: (
     source: DataSourceConfig,
@@ -169,6 +171,8 @@ export function DataSourcesView({
   rollups,
   canManageSources,
   isSignedIn,
+  isEnvWhitelistedAdmin = false,
+  hasEnvWhitelist = false,
   currentUserId,
   onAddSource,
   onToggleSourceStatus,
@@ -197,6 +201,7 @@ export function DataSourcesView({
   const [secretRef, setSecretRef] = useState('');
   const [retentionDays, setRetentionDays] = useState<RetentionDays>(30);
   const [rawText, setRawText] = useState(SAMPLE_CSV);
+  const [fieldTypeOverrides, setFieldTypeOverrides] = useState<Record<string, 'number' | 'text'>>({});
   // External DB form state (never stores plaintext password or raw CA cert)
   const [dbDialect, setDbDialect] = useState<DbDialect>('postgres');
   const [dbHost, setDbHost] = useState('');
@@ -276,6 +281,18 @@ export function DataSourcesView({
     [dbQueryTemplate, dbDialect],
   );
 
+  const csvPreview = useMemo(() => {
+    if (mode !== 'csv' || !rawText.trim()) return null;
+    return parseCsvOrJson(rawText, { fieldTypeOverrides });
+  }, [mode, rawText, fieldTypeOverrides]);
+
+  const handleToggleFieldType = (key: string, currentIsNumeric: boolean) => {
+    setFieldTypeOverrides((prev) => ({
+      ...prev,
+      [key]: currentIsNumeric ? 'text' : 'number',
+    }));
+  };
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -283,15 +300,16 @@ export function DataSourcesView({
     reader.onload = () => {
       const content = String(reader.result || '');
       setRawText(content);
+      setFieldTypeOverrides({});
       if (!name) setName(file.name.replace(/\.(csv|json|txt)$/i, ''));
-      setStatusMessage({ type: 'ok', text: `已读取文件「${file.name}」，点击解析并校验即可生效。` });
+      setStatusMessage({ type: 'ok', text: `已读取文件「${file.name}」，请核对下方预览与字段类型后点击确认导入。` });
     };
     reader.readAsText(file, 'utf-8');
   };
 
   const handleSubmitCsv = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = parseCsvOrJson(rawText);
+    const parsed = parseCsvOrJson(rawText, { fieldTypeOverrides });
     if (parsed.error) {
       setStatusMessage({ type: 'error', text: parsed.error });
       return;
@@ -314,6 +332,8 @@ export function DataSourcesView({
       });
       return;
     }
+    const warnSuffix =
+      parsed.warnings && parsed.warnings.length > 0 ? ` 提示：${parsed.warnings.join(' ')}` : '';
     onAddSource(
       {
         id: newId,
@@ -327,7 +347,7 @@ export function DataSourcesView({
         retentionDays,
         description:
           description.trim() ||
-          `有效 ${checked.accepted.length} 条，去重 ${checked.dedupedCount} 条，隔离 ${checked.quarantined.length} 条（保留 ${retentionDays} 天）。`,
+          `有效 ${checked.accepted.length} 条，去重 ${checked.dedupedCount} 条，隔离 ${checked.quarantined.length} 条（保留 ${retentionDays} 天）。${warnSuffix}`,
         sampleFields: parsed.fields.map((f) => f.key),
       },
       checked.accepted,
@@ -559,14 +579,14 @@ export function DataSourcesView({
     <div className="space-y-6">
       {/* Segmented Navigation Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg dark:bg-slate-800">
           <button
             type="button"
             onClick={() => setActiveTab('sources')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'sources'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
             }`}
           >
             数据源与接入（{sources.length}）
@@ -576,8 +596,8 @@ export function DataSourcesView({
             onClick={() => setActiveTab('quarantine')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'quarantine'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
             }`}
           >
             隔离队列（{pendingQuarantineCount}）
@@ -587,8 +607,8 @@ export function DataSourcesView({
             onClick={() => setActiveTab('storage')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'storage'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
             }`}
           >
             存储分层与归档
@@ -603,7 +623,7 @@ export function DataSourcesView({
                 resetForm();
                 setMode(mode === 'csv' ? 'none' : 'csv');
               }}
-              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               <Upload className="w-3.5 h-3.5" />
               导入 CSV / JSON
@@ -614,7 +634,7 @@ export function DataSourcesView({
                 resetForm();
                 setMode(mode === 'rest' ? 'none' : 'rest');
               }}
-              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70"
             >
               <Globe className="w-3.5 h-3.5" />
               接入 REST API
@@ -625,7 +645,7 @@ export function DataSourcesView({
                 resetForm();
                 setMode(mode === 'webhook' ? 'none' : 'webhook');
               }}
-              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70"
             >
               <Plus className="w-3.5 h-3.5" />
               新增 Webhook
@@ -636,7 +656,7 @@ export function DataSourcesView({
                 resetForm();
                 setMode(mode === 'db' ? 'none' : 'db');
               }}
-              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70"
             >
               <Server className="w-3.5 h-3.5" />
               直连 PG / MySQL
@@ -649,15 +669,15 @@ export function DataSourcesView({
       {activeTab === 'sources' && (
         <div className="space-y-6">
           {mode === 'csv' && (
-            <form onSubmit={handleSubmitCsv} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <form onSubmit={handleSubmitCsv} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 dark:bg-slate-900 dark:border-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">导入本地 CSV / JSON 数据集</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">导入本地 CSV / JSON 数据集</h3>
+                  <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                     自动执行时间戳、数值范围与幂等指纹去重；异常记录进入隔离队列，不污染主统计。
                   </p>
                 </div>
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg cursor-pointer hover:bg-blue-100 whitespace-nowrap shrink-0">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg cursor-pointer hover:bg-blue-100 whitespace-nowrap shrink-0 dark:text-blue-300 dark:bg-blue-950/40 dark:border-blue-800/60">
                   <Upload className="w-3.5 h-3.5" />
                   选择文件
                   <input type="file" accept=".csv,.json,.txt" onChange={handleFileUpload} className="hidden" />
@@ -671,7 +691,7 @@ export function DataSourcesView({
                   onChange={(e) => setName(e.target.value)}
                   placeholder="数据源名称（如：2026Q4 销售报表）"
                   maxLength={80}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 />
                 <input
                   type="text"
@@ -679,12 +699,12 @@ export function DataSourcesView({
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="简要描述（可选）"
                   maxLength={200}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 />
                 <select
                   value={accessLevel}
                   onChange={(e) => setAccessLevel(e.target.value as AccessLevel)}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 >
                   <option value="public">访问级别：公开</option>
                   <option value="analyst">访问级别：分析师及以上</option>
@@ -693,7 +713,7 @@ export function DataSourcesView({
                 <select
                   value={retentionDays}
                   onChange={(e) => setRetentionDays(Number(e.target.value) as RetentionDays)}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 >
                   <option value={7}>热样本保留：7 天</option>
                   <option value={30}>热样本保留：30 天</option>
@@ -703,34 +723,107 @@ export function DataSourcesView({
 
               <textarea
                 value={rawText}
-                onChange={(e) => setRawText(e.target.value)}
+                onChange={(e) => {
+                  setRawText(e.target.value);
+                  setFieldTypeOverrides({});
+                }}
                 rows={6}
-                className="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                className="w-full p-3 text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-blue-600"
                 placeholder="粘贴 CSV（含表头）或 JSON 数组..."
               />
 
+              {csvPreview && !csvPreview.error && csvPreview.records.length > 0 && (
+                <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-slate-50/50 dark:bg-slate-900/50">
+                  <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-slate-700 dark:text-slate-200 tabular-nums">
+                      导入前预览（共 {csvPreview.records.length} 条，展示前 {Math.min(5, csvPreview.records.length)} 条）
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+                      时间口径：{csvPreview.timestampMode === 'parsed' ? '已解析真实时间' : '自动生成序列时间'}
+                      {csvPreview.invalidNumericCount ? ` · 非法数值 ${csvPreview.invalidNumericCount}` : ''}
+                      {csvPreview.missingNumericCount ? ` · 空值 ${csvPreview.missingNumericCount}` : ''}
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+                          {csvPreview.fields.slice(0, 8).map((f) => (
+                            <th key={f.key} className="px-3 py-2 font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                              <div className="flex items-center gap-1.5">
+                                <span>{f.label}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleFieldType(f.key, f.isNumeric)}
+                                  title="点击切换该列解析类型"
+                                  className="px-1.5 py-0.5 text-[10px] font-normal rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-blue-500 cursor-pointer"
+                                >
+                                  {f.isNumeric ? '数值' : '文本'}
+                                </button>
+                              </div>
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {csvPreview.records.slice(0, 5).map((row) => (
+                          <tr key={row.id} className="border-b last:border-b-0 border-slate-200/70 dark:border-slate-800">
+                            {csvPreview.fields.slice(0, 8).map((f) => {
+                              const cell = row[f.key];
+                              const display =
+                                cell === undefined || cell === null || cell === ''
+                                  ? '—'
+                                  : typeof cell === 'number'
+                                    ? String(cell)
+                                    : String(cell).replace(/\s+/g, ' ').slice(0, 28);
+                              return (
+                                <td
+                                  key={f.key}
+                                  className={`px-3 py-1.5 whitespace-nowrap font-mono tabular-nums ${
+                                    display === '—'
+                                      ? 'text-slate-400 dark:text-slate-500'
+                                      : 'text-slate-700 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {display}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {csvPreview.warnings && csvPreview.warnings.length > 0 && (
+                    <p className="px-3 py-1.5 text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 border-t border-amber-200/70 dark:border-amber-800/50">
+                      {csvPreview.warnings.join(' ')}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {statusMessage && (
-                <p className={`text-xs ${statusMessage.type === 'error' ? 'text-red-600' : 'text-emerald-700'}`}>
+                <p className={`text-xs ${statusMessage.type === 'error' ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
                   {statusMessage.text}
                 </p>
               )}
 
               <div className="flex items-center justify-end gap-2">
-                <button type="button" onClick={() => setMode('none')} className="px-3 py-1.5 text-sm text-slate-600 cursor-pointer">
+                <button type="button" onClick={() => setMode('none')} className="px-3 py-1.5 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
                   取消
                 </button>
-                <button type="submit" className="px-4 py-1.5 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer">
-                  校验并接入
+                <button type="submit" className="px-4 py-1.5 text-sm font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-lg hover:bg-slate-800 dark:hover:bg-blue-500 cursor-pointer">
+                  确认导入并校验
                 </button>
               </div>
             </form>
           )}
 
           {mode === 'rest' && (
-            <form onSubmit={handleSubmitRest} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <form onSubmit={handleSubmitRest} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 dark:bg-slate-900 dark:border-slate-800">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">接入外部 REST API（防 SSRF + 服务端密钥代理）</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">接入外部 REST API（防 SSRF + 服务端密钥代理）</h3>
+                <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                   仅登记环境变量引用名，明文密钥由服务端 <span className="font-mono">INGEST_SECRET_&lt;REF&gt;</span> 注入，浏览器与数据库均不保存密钥值。
                 </p>
               </div>
@@ -742,7 +835,7 @@ export function DataSourcesView({
                   onChange={(e) => setName(e.target.value)}
                   placeholder="数据源名称"
                   maxLength={80}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 />
                 <input
                   type="url"
@@ -751,12 +844,12 @@ export function DataSourcesView({
                   onChange={(e) => setEndpoint(e.target.value)}
                   placeholder="https://api.example.com/metrics.json"
                   maxLength={500}
-                  className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 />
                 <select
                   value={accessLevel}
                   onChange={(e) => setAccessLevel(e.target.value as AccessLevel)}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 >
                   <option value="public">访问级别：公开</option>
                   <option value="analyst">访问级别：分析师及以上</option>
@@ -765,7 +858,7 @@ export function DataSourcesView({
                 <select
                   value={authHeaderType}
                   onChange={(e) => setAuthHeaderType(e.target.value as AuthHeaderType)}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 >
                   <option value="none">鉴权方式：无鉴权</option>
                   <option value="bearer">鉴权方式：Authorization Bearer</option>
@@ -778,13 +871,13 @@ export function DataSourcesView({
                   onChange={(e) => setSecretRef(sanitizeSecretRef(e.target.value))}
                   placeholder="密钥引用名（如 ORDERS_API_TOKEN）"
                   maxLength={40}
-                  className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg disabled:bg-slate-50 disabled:text-slate-400"
+                  className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg disabled:bg-slate-50 disabled:text-slate-400 dark:bg-slate-900 dark:border-slate-800 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-500"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <select
                     value={refreshSeconds}
                     onChange={(e) => setRefreshSeconds(Number(e.target.value))}
-                    className="h-9 px-2.5 text-sm bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-2.5 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   >
                     <option value={15}>15 秒刷新</option>
                     <option value={30}>30 秒刷新</option>
@@ -794,7 +887,7 @@ export function DataSourcesView({
                   <select
                     value={retentionDays}
                     onChange={(e) => setRetentionDays(Number(e.target.value) as RetentionDays)}
-                    className="h-9 px-2.5 text-sm bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-2.5 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   >
                     <option value={7}>保留 7 天</option>
                     <option value={30}>保留 30 天</option>
@@ -803,23 +896,33 @@ export function DataSourcesView({
                 </div>
               </div>
               {authHeaderType !== 'none' && secretRef && (
-                <p className="text-xs text-slate-500 font-mono">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                   服务端读取环境变量：INGEST_SECRET_{secretRef}
                 </p>
               )}
+              {isSignedIn && authHeaderType !== 'none' && !isEnvWhitelistedAdmin && (
+                <p
+                  role="status"
+                  className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 rounded-lg px-3 py-2 leading-relaxed"
+                >
+                  带认证密钥的服务端代理仅放行环境变量 <span className="font-mono">ADMIN_EMAIL_WHITELIST</span> 中的管理员邮箱
+                  {hasEnvWhitelist ? '（当前账号未在白名单内，请求将返回 403）' : '（当前尚未配置白名单）'}
+                  。公开无鉴权 REST 接口与 CSV 导入不受影响。
+                </p>
+              )}
               {statusMessage && (
-                <p className={`text-xs ${statusMessage.type === 'error' ? 'text-red-600' : 'text-emerald-700'}`}>
+                <p className={`text-xs ${statusMessage.type === 'error' ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
                   {statusMessage.text}
                 </p>
               )}
               <div className="flex items-center justify-end gap-2">
-                <button type="button" onClick={() => setMode('none')} className="px-3 py-1.5 text-sm text-slate-600 cursor-pointer">
+                <button type="button" onClick={() => setMode('none')} className="px-3 py-1.5 text-sm text-slate-600 cursor-pointer dark:text-slate-300">
                   取消
                 </button>
                 <button
                   type="submit"
                   disabled={testingApi}
-                  className="px-4 py-1.5 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 cursor-pointer dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   {testingApi ? '正在拉取验证...' : '拉取并接入'}
                 </button>
@@ -828,10 +931,10 @@ export function DataSourcesView({
           )}
 
           {mode === 'webhook' && (
-            <form onSubmit={handleSubmitWebhook} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <form onSubmit={handleSubmitWebhook} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 dark:bg-slate-900 dark:border-slate-800">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">注册受签名保护的 Webhook 接入点</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">注册受签名保护的 Webhook 接入点</h3>
+                <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                   接收端强制校验 <span className="font-mono">X-Shulan-Signature</span>（HMAC-SHA256）、<span className="font-mono">X-Shulan-Timestamp</span>（±300s 防重放）与 <span className="font-mono">X-Idempotency-Key</span>。
                 </p>
               </div>
@@ -843,7 +946,7 @@ export function DataSourcesView({
                   onChange={(e) => setName(e.target.value)}
                   placeholder="连接名称"
                   maxLength={80}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 />
                 <input
                   type="text"
@@ -852,12 +955,12 @@ export function DataSourcesView({
                   onChange={(e) => setSecretRef(sanitizeSecretRef(e.target.value))}
                   placeholder="签名密钥引用名（如 ORDER_HOOK）"
                   maxLength={40}
-                  className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 />
                 <select
                   value={accessLevel}
                   onChange={(e) => setAccessLevel(e.target.value as AccessLevel)}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 >
                   <option value="public">访问级别：公开</option>
                   <option value="analyst">访问级别：分析师及以上</option>
@@ -866,7 +969,7 @@ export function DataSourcesView({
                 <select
                   value={retentionDays}
                   onChange={(e) => setRetentionDays(Number(e.target.value) as RetentionDays)}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 >
                   <option value={7}>热样本保留：7 天</option>
                   <option value={30}>热样本保留：30 天</option>
@@ -880,7 +983,7 @@ export function DataSourcesView({
                   onChange={(e) => setEndpoint(e.target.value)}
                   placeholder="回调说明或来源系统标识（留空自动生成平台接收地址）"
                   maxLength={500}
-                  className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 />
                 <input
                   type="text"
@@ -888,18 +991,18 @@ export function DataSourcesView({
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="用途说明"
                   maxLength={200}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                 />
               </div>
-              <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 font-mono leading-relaxed">
+              <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 font-mono leading-relaxed dark:text-slate-300 dark:bg-slate-800/60 dark:border-slate-800">
                 POST /api/ingest/webhook/&lt;sourceId&gt;?secretRef={secretRef || 'ORDER_HOOK'} · 环境变量：WEBHOOK_SECRET_{secretRef || 'ORDER_HOOK'}
               </div>
-              {statusMessage && <p className="text-xs text-red-600">{statusMessage.text}</p>}
+              {statusMessage && <p className="text-xs text-red-600 dark:text-red-400">{statusMessage.text}</p>}
               <div className="flex items-center justify-end gap-2">
-                <button type="button" onClick={() => setMode('none')} className="px-3 py-1.5 text-sm text-slate-600 cursor-pointer">
+                <button type="button" onClick={() => setMode('none')} className="px-3 py-1.5 text-sm text-slate-600 cursor-pointer dark:text-slate-300">
                   取消
                 </button>
-                <button type="submit" className="px-4 py-1.5 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer">
+                <button type="submit" className="px-4 py-1.5 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer dark:bg-blue-600 dark:hover:bg-blue-500">
                   保存配置
                 </button>
               </div>
@@ -907,17 +1010,28 @@ export function DataSourcesView({
           )}
 
           {mode === 'db' && (
-            <form onSubmit={handleSubmitDb} className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
+            <form onSubmit={handleSubmitDb} className="bg-white border border-slate-200 rounded-xl p-5 space-y-5 dark:bg-slate-900 dark:border-slate-800">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">接入外部 PostgreSQL / MySQL（只读沙箱直连）</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">接入外部 PostgreSQL / MySQL（只读沙箱直连）</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   仅保存密钥引用名与连接元信息；密码与可选自定义 CA 均由服务端环境变量读取，默认强制校验 SSL 证书并运行于只读事务沙箱内。
                 </p>
               </div>
 
+              {isSignedIn && !isEnvWhitelistedAdmin && (
+                <p
+                  role="status"
+                  className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 rounded-lg px-3 py-2 leading-relaxed"
+                >
+                  外部数据库直连的健康检查与只读预览仅限服务端 <span className="font-mono">ADMIN_EMAIL_WHITELIST</span> 管理员调用
+                  {hasEnvWhitelist ? '（当前账号未在白名单内，将返回 403）' : '（部署环境中尚未配置白名单）'}
+                  。日常分析可继续使用内置样本与 CSV/JSON 导入。
+                </p>
+              )}
+
               {/* Section 1: Connection & Secret Ref */}
               <div className="space-y-2.5">
-                <div className="text-xs font-medium text-slate-700">1. 连接参数与环境变量密钥引用（无明文密码输入）</div>
+                <div className="text-xs font-medium text-slate-700 dark:text-slate-200">1. 连接参数与环境变量密钥引用（无明文密码输入）</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <select
                     value={dbDialect}
@@ -927,7 +1041,7 @@ export function DataSourcesView({
                       setDbPort(DEFAULT_DB_PORTS[next]);
                       setDbQueryTemplate(DEFAULT_DB_QUERIES[next]);
                     }}
-                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   >
                     <option value="postgres">类型：PostgreSQL</option>
                     <option value="mysql">类型：MySQL</option>
@@ -939,7 +1053,7 @@ export function DataSourcesView({
                     onChange={(e) => setName(e.target.value)}
                     placeholder="数据源名称（如：订单分析只读库）"
                     maxLength={80}
-                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   />
                   <input
                     type="text"
@@ -948,7 +1062,7 @@ export function DataSourcesView({
                     onChange={(e) => setDbHost(e.target.value)}
                     placeholder="主机地址（如 db.example.com）"
                     maxLength={253}
-                    className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   />
                   <input
                     type="number"
@@ -958,7 +1072,7 @@ export function DataSourcesView({
                     value={dbPort}
                     onChange={(e) => setDbPort(Number(e.target.value))}
                     placeholder="端口"
-                    className="h-9 px-3 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   />
                   <input
                     type="text"
@@ -967,7 +1081,7 @@ export function DataSourcesView({
                     onChange={(e) => setDbName(e.target.value)}
                     placeholder="数据库名（如 analytics）"
                     maxLength={128}
-                    className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   />
                   <input
                     type="text"
@@ -976,7 +1090,7 @@ export function DataSourcesView({
                     onChange={(e) => setDbUser(e.target.value)}
                     placeholder="只读用户名（如 analytics_ro）"
                     maxLength={128}
-                    className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   />
                   <input
                     type="text"
@@ -985,31 +1099,31 @@ export function DataSourcesView({
                     onChange={(e) => setSecretRef(sanitizeSecretRef(e.target.value))}
                     placeholder="密码引用名（如 ANALYTICS_RO）"
                     maxLength={40}
-                    className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   />
                   <select
                     value={accessLevel}
                     onChange={(e) => setAccessLevel(e.target.value as AccessLevel)}
-                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   >
                     <option value="analyst">访问级别：分析师及以上</option>
                     <option value="admin">访问级别：仅管理员</option>
                     <option value="public">访问级别：公开</option>
                   </select>
                 </div>
-                <p className="text-[11px] text-slate-500 font-mono">
+                <p className="text-[11px] text-slate-500 font-mono dark:text-slate-400">
                   服务端读取密码环境变量：{DB_SECRET_PREFIX}{secretRef || 'ANALYTICS_RO'}（保存时不会写入密码值）
                 </p>
               </div>
 
               {/* Section 2: SSL & Optional Custom CA */}
-              <div className="space-y-2.5 pt-3 border-t border-slate-100">
-                <div className="text-xs font-medium text-slate-700">2. SSL 传输加密校验</div>
+              <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                <div className="text-xs font-medium text-slate-700 dark:text-slate-200">2. SSL 传输加密校验</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   <select
                     value={dbSslMode}
                     onChange={(e) => setDbSslMode(e.target.value as DbSslMode)}
-                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   >
                     <option value="verify-full">严格校验：验证 CA 证书与主机名（推荐）</option>
                     <option value="verify-ca">CA 校验：验证证书链（跳过主机名匹配）</option>
@@ -1020,7 +1134,7 @@ export function DataSourcesView({
                     onChange={(e) => setDbCaRef(sanitizeSecretRef(e.target.value))}
                     placeholder="可选自定义 CA 引用名（如 CORP_ROOT_CA）"
                     maxLength={40}
-                    className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   />
                   <input
                     type="text"
@@ -1028,21 +1142,21 @@ export function DataSourcesView({
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="用途备注（可选）"
                     maxLength={200}
-                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
                   />
                 </div>
                 {dbCaRef && (
-                  <p className="text-[11px] text-slate-500 font-mono">
+                  <p className="text-[11px] text-slate-500 font-mono dark:text-slate-400">
                     服务端读取自定义根证书：{DB_CA_PREFIX}{dbCaRef}（PEM 格式，多行换行可用 \n 转义）
                   </p>
                 )}
               </div>
 
               {/* Section 3: Read-only Sandbox Policy */}
-              <div className="space-y-2.5 pt-3 border-t border-slate-100">
+              <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800/80">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-700">3. 只读沙箱策略（会话只读事务 + 单条 SELECT/WITH 白名单）</span>
-                  <div className="flex items-center gap-3 text-xs text-slate-600">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-200">3. 只读沙箱策略（会话只读事务 + 单条 SELECT/WITH 白名单）</span>
+                  <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
                     <label className="inline-flex items-center gap-1.5">
                       <span>超时</span>
                       <input
@@ -1051,7 +1165,7 @@ export function DataSourcesView({
                         max={MAX_DB_TIMEOUT_MS / 1000}
                         value={dbTimeoutSec}
                         onChange={(e) => setDbTimeoutSec(Number(e.target.value))}
-                        className="w-16 h-7 px-2 text-xs font-mono tabular-nums bg-white border border-slate-200 rounded"
+                        className="w-16 h-7 px-2 text-xs font-mono tabular-nums bg-white border border-slate-200 rounded dark:bg-slate-900 dark:border-slate-800"
                       />
                       <span>秒</span>
                     </label>
@@ -1063,7 +1177,7 @@ export function DataSourcesView({
                         max={MAX_DB_MAX_ROWS}
                         value={dbMaxRows}
                         onChange={(e) => setDbMaxRows(Number(e.target.value))}
-                        className="w-16 h-7 px-2 text-xs font-mono tabular-nums bg-white border border-slate-200 rounded"
+                        className="w-16 h-7 px-2 text-xs font-mono tabular-nums bg-white border border-slate-200 rounded dark:bg-slate-900 dark:border-slate-800"
                       />
                       <span>行</span>
                     </label>
@@ -1074,28 +1188,28 @@ export function DataSourcesView({
                   onChange={(e) => setDbQueryTemplate(e.target.value)}
                   rows={3}
                   maxLength={2000}
-                  className="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                  className="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600 dark:bg-slate-800/60 dark:border-slate-800 dark:focus:bg-slate-900"
                   placeholder="仅允许单条 SELECT 或 WITH 只读查询..."
                 />
                 {!dbSqlLiveCheck.ok && (
-                  <p className="text-xs text-red-600">{dbSqlLiveCheck.error}</p>
+                  <p className="text-xs text-red-600 dark:text-red-400">{dbSqlLiveCheck.error}</p>
                 )}
                 {dbSqlLiveCheck.ok && (
-                  <p className="text-[11px] text-emerald-700">SQL 白名单校验通过：执行时将自动包覆只读事务、超时与行数上限。</p>
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400">SQL 白名单校验通过：执行时将自动包覆只读事务、超时与行数上限。</p>
                 )}
               </div>
 
               {statusMessage && (
-                <p className={`text-xs ${statusMessage.type === 'error' ? 'text-red-600' : 'text-emerald-700'}`}>
+                <p className={`text-xs ${statusMessage.type === 'error' ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
                   {statusMessage.text}
                 </p>
               )}
 
               <div className="flex items-center justify-end gap-2">
-                <button type="button" onClick={() => setMode('none')} className="px-3 py-1.5 text-sm text-slate-600 cursor-pointer">
+                <button type="button" onClick={() => setMode('none')} className="px-3 py-1.5 text-sm text-slate-600 cursor-pointer dark:text-slate-300">
                   取消
                 </button>
-                <button type="submit" className="px-4 py-1.5 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer">
+                <button type="submit" className="px-4 py-1.5 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer dark:bg-blue-600 dark:hover:bg-blue-500">
                   保存直连配置
                 </button>
               </div>
@@ -1103,11 +1217,11 @@ export function DataSourcesView({
           )}
 
           {/* Sources Table */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden dark:bg-slate-900 dark:border-slate-800">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
                     <th className="py-3 px-5 whitespace-nowrap">数据源与安全引用</th>
                     <th className="py-3 px-4 whitespace-nowrap">接入方式</th>
                     <th className="py-3 px-4 whitespace-nowrap">访问权限</th>
@@ -1116,7 +1230,7 @@ export function DataSourcesView({
                     <th className="py-3 px-5 whitespace-nowrap text-right">操作</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
+                <tbody className="divide-y divide-slate-100 text-sm dark:divide-slate-800/80">
                   {sources.map((src) => {
                     const TypeIcon = TYPE_META[src.type].icon;
                     const rowCount = (dataBySource[src.id] || []).length;
@@ -1124,10 +1238,10 @@ export function DataSourcesView({
                     const retryCountdown = formatRetryCountdown(cp?.nextRetryAt);
                     const scenario = webhookScenarioBySource[src.id] || 'valid';
                     return (
-                      <tr key={src.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={src.id} className="hover:bg-slate-50/70 transition-colors dark:hover:bg-slate-800/70">
                         <td className="py-3.5 px-5 max-w-xs">
-                          <div className="font-medium text-slate-900">{src.name}</div>
-                          <div className="text-xs text-slate-500 mt-0.5 truncate">{src.description}</div>
+                          <div className="font-medium text-slate-900 dark:text-slate-100">{src.name}</div>
+                          <div className="text-xs text-slate-500 mt-0.5 truncate dark:text-slate-400">{src.description}</div>
                           <div className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums flex flex-wrap items-center gap-x-3 gap-y-0.5">
                             {isDbDialect(src.type) ? (
                               <>
@@ -1149,25 +1263,25 @@ export function DataSourcesView({
                             )}
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap dark:text-slate-300">
                           <span className="inline-flex items-center gap-1.5">
                             <TypeIcon className="w-3.5 h-3.5 text-slate-400" />
                             {TYPE_META[src.type].label}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap dark:text-slate-300">
                           {ACCESS_LEVEL_LABELS[src.accessLevel]}
                         </td>
                         <td className="py-3.5 px-4 text-xs font-mono tabular-nums text-right whitespace-nowrap">
                           {isDbDialect(src.type) ? (
-                            <span className="text-slate-500">手动抽样</span>
+                            <span className="text-slate-500 dark:text-slate-400">手动抽样</span>
                           ) : (
                             <>
-                              <span className="text-slate-900 font-medium">{rowCount}</span>
+                              <span className="text-slate-900 font-medium dark:text-slate-100">{rowCount}</span>
                               <span className="text-slate-300 mx-1">/</span>
-                              <span className="text-slate-600">{cp?.dedupedCount || 0}</span>
+                              <span className="text-slate-600 dark:text-slate-300">{cp?.dedupedCount || 0}</span>
                               <span className="text-slate-300 mx-1">/</span>
-                              <span className={(cp?.quarantinedCount || 0) > 0 ? 'text-amber-700 font-medium' : 'text-slate-500'}>
+                              <span className={(cp?.quarantinedCount || 0) > 0 ? 'text-amber-700 font-medium dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}>
                                 {cp?.quarantinedCount || 0}
                               </span>
                             </>
@@ -1177,15 +1291,15 @@ export function DataSourcesView({
                           {isDbDialect(src.type) ? (
                             <div>
                               {src.lastHealthStatus === 'healthy' ? (
-                                <span className="text-emerald-700 font-medium">
+                                <span className="text-emerald-700 font-medium dark:text-emerald-400">
                                   健康{typeof src.lastHealthLatencyMs === 'number' ? ` · ${src.lastHealthLatencyMs}ms` : ''}
                                 </span>
                               ) : src.lastHealthStatus === 'degraded' ? (
-                                <span className="text-amber-700 font-medium">权限/SSL 警示</span>
+                                <span className="text-amber-700 font-medium dark:text-amber-400">权限/SSL 警示</span>
                               ) : src.lastHealthStatus === 'error' ? (
-                                <span className="text-red-600 font-medium">连接异常</span>
+                                <span className="text-red-600 font-medium dark:text-red-400">连接异常</span>
                               ) : (
-                                <span className="text-slate-500">未检测</span>
+                                <span className="text-slate-500 dark:text-slate-400">未检测</span>
                               )}
                               {src.lastHealthCheckedAt && (
                                 <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
@@ -1196,14 +1310,14 @@ export function DataSourcesView({
                           ) : (
                             <>
                               {src.status === 'active' ? (
-                                <span className="text-emerald-700 font-medium">活跃</span>
+                                <span className="text-emerald-700 font-medium dark:text-emerald-400">活跃</span>
                               ) : src.status === 'paused' ? (
-                                <span className="text-amber-700 font-medium">已暂停</span>
+                                <span className="text-amber-700 font-medium dark:text-amber-400">已暂停</span>
                               ) : (
-                                <span className="text-red-600 font-medium">退避中</span>
+                                <span className="text-red-600 font-medium dark:text-red-400">退避中</span>
                               )}
                               {cp && cp.consecutiveFailures > 0 && (
-                                <div className="text-[11px] text-red-600 mt-0.5 tabular-nums">
+                                <div className="text-[11px] text-red-600 mt-0.5 tabular-nums dark:text-red-400">
                                   失败 {cp.consecutiveFailures} 次{retryCountdown ? ` · ${retryCountdown}` : ''}
                                 </div>
                               )}
@@ -1224,7 +1338,7 @@ export function DataSourcesView({
                                     type="button"
                                     disabled={checkingHealthId === src.id}
                                     onClick={() => void handleRunHealthCheck(src)}
-                                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 disabled:opacity-50 cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 disabled:opacity-50 cursor-pointer dark:text-blue-400"
                                   >
                                     <ShieldCheck className="w-3.5 h-3.5" />
                                     {checkingHealthId === src.id ? '检测中...' : '健康检查'}
@@ -1232,7 +1346,7 @@ export function DataSourcesView({
                                   <button
                                     type="button"
                                     onClick={() => handleOpenPreview(src)}
-                                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer dark:text-slate-200 dark:hover:text-slate-100"
                                   >
                                     <Eye className="w-3.5 h-3.5" />
                                     抽样预览
@@ -1243,7 +1357,7 @@ export function DataSourcesView({
                               <button
                                 type="button"
                                 onClick={() => onInspectSource(src.id)}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer dark:text-blue-400"
                               >
                                 分析
                                 <ArrowRight className="w-3 h-3" />
@@ -1253,7 +1367,7 @@ export function DataSourcesView({
                               <button
                                 type="button"
                                 onClick={() => onSyncRestSource(src, true)}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer dark:text-slate-200 dark:hover:text-slate-100"
                               >
                                 <RefreshCw className="w-3 h-3" />
                                 {cp && cp.consecutiveFailures > 0 ? '重试续传' : '立即拉取'}
@@ -1270,7 +1384,7 @@ export function DataSourcesView({
                                       [src.id]: e.target.value as WebhookTestScenario,
                                     }))
                                   }
-                                  className="h-7 px-1.5 text-[11px] bg-white border border-slate-200 rounded text-slate-700"
+                                  className="h-7 px-1.5 text-[11px] bg-white border border-slate-200 rounded text-slate-700 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                                 >
                                   <option value="valid">正常签名</option>
                                   <option value="duplicate">重复请求</option>
@@ -1281,7 +1395,7 @@ export function DataSourcesView({
                                 <button
                                   type="button"
                                   onClick={() => onTestWebhookEvent(src, scenario)}
-                                  className="h-7 px-2 text-[11px] font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded cursor-pointer whitespace-nowrap"
+                                  className="h-7 px-2 text-[11px] font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded cursor-pointer whitespace-nowrap dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"
                                 >
                                   演练
                                 </button>
@@ -1301,7 +1415,7 @@ export function DataSourcesView({
                                   type="button"
                                   onClick={() => onToggleSourceStatus(src)}
                                   title={src.status === 'active' ? '暂停' : '启用'}
-                                  className="text-slate-500 hover:text-slate-900 cursor-pointer"
+                                  className="text-slate-500 hover:text-slate-900 cursor-pointer dark:text-slate-400 dark:hover:text-slate-100"
                                 >
                                   {src.status === 'active' ? (
                                     <PauseCircle className="w-4 h-4" />
@@ -1313,7 +1427,7 @@ export function DataSourcesView({
                                   type="button"
                                   onClick={() => onDeleteSource(src.id)}
                                   title="删除"
-                                  className="text-red-600 hover:text-red-700 cursor-pointer"
+                                  className="text-red-600 hover:text-red-700 cursor-pointer dark:text-red-400"
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -1331,21 +1445,21 @@ export function DataSourcesView({
 
           {/* Inline DB Diagnostics & Manual Read-Only Sample Preview Panel */}
           {activeDbPanelSource && isDbDialect(activeDbPanelSource.type) && canManageSources && (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+              <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 dark:border-slate-800">
                 <div className="flex items-center gap-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {activeDbPanelSource.name} · {activeDbPanelSource.type === 'postgres' ? 'PostgreSQL' : 'MySQL'} 诊断与只读预览
                     </h3>
-                    <p className="text-[11px] text-slate-500 font-mono mt-0.5">{activeDbPanelSource.endpoint}</p>
+                    <p className="text-[11px] text-slate-500 font-mono mt-0.5 dark:text-slate-400">{activeDbPanelSource.endpoint}</p>
                   </div>
-                  <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg ml-2">
+                  <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg ml-2 dark:bg-slate-800">
                     <button
                       type="button"
                       onClick={() => setDbPanelTab('health')}
                       className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
-                        dbPanelTab === 'health' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                        dbPanelTab === 'health' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       健康检查
@@ -1354,7 +1468,7 @@ export function DataSourcesView({
                       type="button"
                       onClick={() => handleOpenPreview(activeDbPanelSource)}
                       className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
-                        dbPanelTab === 'preview' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                        dbPanelTab === 'preview' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       抽样预览
@@ -1374,14 +1488,14 @@ export function DataSourcesView({
               {dbPanelTab === 'health' && (
                 <div className="p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
                       执行一次连通性探测、SSL 证书握手校验、会话只读事务确认与账号高权限自检。
                     </p>
                     <button
                       type="button"
                       disabled={checkingHealthId === activeDbPanelSource.id}
                       onClick={() => void handleRunHealthCheck(activeDbPanelSource)}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 cursor-pointer dark:bg-blue-600 dark:hover:bg-blue-500"
                     >
                       <Activity className="w-3.5 h-3.5" />
                       {checkingHealthId === activeDbPanelSource.id ? '正在检测...' : '立即执行体检'}
@@ -1392,7 +1506,7 @@ export function DataSourcesView({
                     const hr = healthResults[activeDbPanelSource.id];
                     if (!hr) {
                       return (
-                        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs text-slate-600">
+                        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs text-slate-600 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-300">
                           {activeDbPanelSource.lastHealthMessage
                             ? `上次检测结果：${activeDbPanelSource.lastHealthMessage}（点击「立即执行体检」刷新完整指标）`
                             : `尚未执行健康检查。请确保服务端已配置环境变量 ${DB_SECRET_PREFIX}${activeDbPanelSource.secretRef || 'REF'} 后点击「立即执行体检」。`}
@@ -1401,42 +1515,42 @@ export function DataSourcesView({
                     }
                     const tone =
                       hr.status === 'healthy'
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300'
                         : hr.status === 'degraded'
-                          ? 'bg-amber-50 border-amber-200 text-amber-800'
-                          : 'bg-red-50 border-red-200 text-red-700';
+                          ? 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300'
+                          : 'bg-red-50 border-red-200 text-red-700 dark:bg-red-950/40 dark:border-red-800/60 dark:text-red-300';
                     return (
                       <div className="space-y-4">
                         <div className={`border rounded-lg p-3.5 text-xs ${tone}`}>
                           {hr.message}
                         </div>
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                          <div className="border border-slate-200 rounded-lg p-3">
-                            <div className="text-slate-500">往返延迟</div>
-                            <div className="font-semibold text-slate-900 mt-1 font-mono tabular-nums">{hr.latencyMs} ms</div>
+                          <div className="border border-slate-200 rounded-lg p-3 dark:border-slate-800">
+                            <div className="text-slate-500 dark:text-slate-400">往返延迟</div>
+                            <div className="font-semibold text-slate-900 mt-1 font-mono tabular-nums dark:text-slate-100">{hr.latencyMs} ms</div>
                           </div>
-                          <div className="border border-slate-200 rounded-lg p-3">
-                            <div className="text-slate-500">SSL 加密校验</div>
-                            <div className={`font-semibold mt-1 ${hr.sslVerified ? 'text-emerald-700' : 'text-red-600'}`}>
+                          <div className="border border-slate-200 rounded-lg p-3 dark:border-slate-800">
+                            <div className="text-slate-500 dark:text-slate-400">SSL 加密校验</div>
+                            <div className={`font-semibold mt-1 ${hr.sslVerified ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                               {hr.sslVerified ? `${hr.sslProtocol || 'TLS'} 已验证` : '未确认'}
                               {hr.customCaUsed ? '（自定义 CA）' : ''}
                             </div>
                           </div>
-                          <div className="border border-slate-200 rounded-lg p-3">
-                            <div className="text-slate-500">会话只读事务</div>
-                            <div className={`font-semibold mt-1 ${hr.readOnlyTransactionVerified ? 'text-emerald-700' : 'text-amber-700'}`}>
+                          <div className="border border-slate-200 rounded-lg p-3 dark:border-slate-800">
+                            <div className="text-slate-500 dark:text-slate-400">会话只读事务</div>
+                            <div className={`font-semibold mt-1 ${hr.readOnlyTransactionVerified ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
                               {hr.readOnlyTransactionVerified ? '已强制生效' : '未确认'}
                             </div>
                           </div>
-                          <div className="border border-slate-200 rounded-lg p-3">
-                            <div className="text-slate-500">账号权限自检</div>
+                          <div className="border border-slate-200 rounded-lg p-3 dark:border-slate-800">
+                            <div className="text-slate-500 dark:text-slate-400">账号权限自检</div>
                             <div
                               className={`font-semibold mt-1 ${
                                 hr.readOnlyPrivilegeStatus === 'verified'
-                                  ? 'text-emerald-700'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
                                   : hr.readOnlyPrivilegeStatus === 'warning'
-                                    ? 'text-amber-700'
-                                    : 'text-slate-600'
+                                    ? 'text-amber-700 dark:text-amber-400'
+                                    : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
                               {hr.readOnlyPrivilegeStatus === 'verified'
@@ -1448,7 +1562,7 @@ export function DataSourcesView({
                           </div>
                         </div>
                         {(hr.serverVersion || hr.sslCipher) && (
-                          <div className="text-[11px] text-slate-500 font-mono flex flex-wrap gap-x-5 gap-y-1">
+                          <div className="text-[11px] text-slate-500 font-mono flex flex-wrap gap-x-5 gap-y-1 dark:text-slate-400">
                             {hr.serverVersion && <span>版本：{hr.serverVersion}</span>}
                             {hr.sslCipher && <span>加密套件：{hr.sslCipher}</span>}
                           </div>
@@ -1463,14 +1577,14 @@ export function DataSourcesView({
                 <div className="p-5 space-y-4">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="text-slate-600">
+                      <span className="text-slate-600 dark:text-slate-300">
                         手动只读抽样 SQL（上限 {activeDbPanelSource.dbMaxRows || 100} 行 · 超时 {Math.round((activeDbPanelSource.dbTimeoutMs || 5000) / 1000)}s · 查询结果不落库）
                       </span>
                       <button
                         type="button"
                         disabled={previewLoadingId === activeDbPanelSource.id}
                         onClick={() => void handleRunPreview(activeDbPanelSource)}
-                        className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 cursor-pointer dark:bg-blue-600 dark:hover:bg-blue-500"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         {previewLoadingId === activeDbPanelSource.id ? '查询中...' : '执行只读抽样'}
@@ -1490,12 +1604,12 @@ export function DataSourcesView({
                       }
                       rows={3}
                       maxLength={2000}
-                      className="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                      className="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600 dark:bg-slate-800/60 dark:border-slate-800 dark:focus:bg-slate-900"
                     />
                   </div>
 
                   {previewErrors[activeDbPanelSource.id] && (
-                    <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700">
+                    <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 dark:bg-red-950/40 dark:border-red-800/60 dark:text-red-300">
                       {previewErrors[activeDbPanelSource.id]}
                     </div>
                   )}
@@ -1505,35 +1619,35 @@ export function DataSourcesView({
                     if (!pr) return null;
                     return (
                       <div className="space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
                           <span className="font-mono tabular-nums">
                             返回 {pr.rowCount} 行{pr.truncated ? `（已按上限 ${pr.maxRowsApplied} 行截断）` : ''} · 耗时 {pr.durationMs} ms
                           </span>
                           {pr.redactedColumns.length > 0 && (
-                            <span className="text-amber-700">
+                            <span className="text-amber-700 dark:text-amber-400">
                               已自动脱敏受限列：{pr.redactedColumns.join('、')}
                             </span>
                           )}
                         </div>
                         {pr.rows.length === 0 ? (
-                          <div className="bg-slate-50 border border-slate-200 rounded-lg p-6 text-center text-xs text-slate-500">
+                          <div className="bg-slate-50 border border-slate-200 rounded-lg p-6 text-center text-xs text-slate-500 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
                             查询成功，未返回数据行。
                           </div>
                         ) : (
-                          <div className="border border-slate-200 rounded-lg overflow-x-auto max-h-80">
+                          <div className="border border-slate-200 rounded-lg overflow-x-auto max-h-80 dark:border-slate-800">
                             <table className="w-full text-left border-collapse text-xs">
                               <thead>
-                                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-medium font-mono">
+                                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-medium font-mono dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-300">
                                   {pr.columns.map((col) => (
                                     <th key={col} className="py-2 px-3 whitespace-nowrap">{col}</th>
                                   ))}
                                 </tr>
                               </thead>
-                              <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
+                              <tbody className="divide-y divide-slate-100 font-mono tabular-nums dark:divide-slate-800/80">
                                 {pr.rows.map((row, idx) => (
-                                  <tr key={idx} className="hover:bg-slate-50/70">
+                                  <tr key={idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/70">
                                     {pr.columns.map((col) => (
-                                      <td key={col} className="py-2 px-3 whitespace-nowrap text-slate-800 max-w-xs truncate">
+                                      <td key={col} className="py-2 px-3 whitespace-nowrap text-slate-800 max-w-xs truncate dark:text-slate-200">
                                         {row[col] === null || row[col] === undefined ? (
                                           <span className="text-slate-300">NULL</span>
                                         ) : (
@@ -1562,8 +1676,8 @@ export function DataSourcesView({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">异常数据隔离队列</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">异常数据隔离队列</h2>
+              <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                 未通过签名校验、超出防重放窗口、幂等重复或字段类型异常的记录会拦截至此，绝不污染统计报表。
               </p>
             </div>
@@ -1571,7 +1685,7 @@ export function DataSourcesView({
               <button
                 type="button"
                 onClick={onClearResolvedQuarantine}
-                className="h-8 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="h-8 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0 dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70"
               >
                 清理已处理（{resolvedQuarantineCount}）
               </button>
@@ -1579,23 +1693,23 @@ export function DataSourcesView({
           </div>
 
           {!canManageSources && (
-            <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-800">
+            <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300">
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
               <span>当前角色为观察者，隔离队列原始载荷仅限分析师及以上角色查看与处置。</span>
             </div>
           )}
 
           {canManageSources && (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden dark:bg-slate-900 dark:border-slate-800">
               {quarantineItems.length === 0 ? (
-                <div className="py-12 px-6 text-center text-sm text-slate-500">
+                <div className="py-12 px-6 text-center text-sm text-slate-500 dark:text-slate-400">
                   当前隔离队列为空。可通过「新增 Webhook」发起「脏数据 / 错误签名 / 重复请求」演练验证拦截效果。
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
+                      <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
                         <th className="py-3 px-4 whitespace-nowrap">来源</th>
                         <th className="py-3 px-4 whitespace-nowrap">拦截原因</th>
                         <th className="py-3 px-4">异常详情与载荷片段</th>
@@ -1606,31 +1720,31 @@ export function DataSourcesView({
                         <th className="py-3 px-4 whitespace-nowrap text-right">操作</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-xs">
+                    <tbody className="divide-y divide-slate-100 text-xs dark:divide-slate-800/80">
                       {quarantineItems.map((item) => (
-                        <tr key={item.itemId} className="hover:bg-slate-50/70">
-                          <td className="py-3 px-4 whitespace-nowrap font-medium text-slate-900">
+                        <tr key={item.itemId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/70">
+                          <td className="py-3 px-4 whitespace-nowrap font-medium text-slate-900 dark:text-slate-100">
                             {item.sourceName || item.sourceId}
                           </td>
-                          <td className="py-3 px-4 whitespace-nowrap text-amber-700 font-medium">
+                          <td className="py-3 px-4 whitespace-nowrap text-amber-700 font-medium dark:text-amber-400">
                             {QUARANTINE_REASON_LABELS[item.reasonCode] || item.reasonCode}
                           </td>
                           <td className="py-3 px-4 max-w-md">
-                            <div className="text-slate-700">{item.reasonMessage}</div>
+                            <div className="text-slate-700 dark:text-slate-200">{item.reasonMessage}</div>
                             <div className="font-mono text-[11px] text-slate-400 truncate mt-0.5" title={item.rawPreview}>
                               {item.rawPreview}
                             </div>
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">
                             {item.status === 'pending' ? (
-                              <span className="text-amber-700 font-medium">待处置</span>
+                              <span className="text-amber-700 font-medium dark:text-amber-400">待处置</span>
                             ) : item.status === 'replayed' ? (
-                              <span className="text-emerald-700 font-medium">已修正重放</span>
+                              <span className="text-emerald-700 font-medium dark:text-emerald-400">已修正重放</span>
                             ) : (
                               <span className="text-slate-400">已丢弃</span>
                             )}
                           </td>
-                          <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums text-slate-500">
+                          <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums text-slate-500 dark:text-slate-400">
                             {formatMonthDayTime(item.createdAt)}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap text-right">
@@ -1640,7 +1754,7 @@ export function DataSourcesView({
                                   <button
                                     type="button"
                                     onClick={() => onReplayQuarantineItem(item)}
-                                    className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium cursor-pointer dark:text-blue-400"
                                   >
                                     <RotateCcw className="w-3 h-3" />
                                     修正重放
@@ -1648,7 +1762,7 @@ export function DataSourcesView({
                                   <button
                                     type="button"
                                     onClick={() => onDismissQuarantineItem(item)}
-                                    className="text-slate-600 hover:text-slate-900 cursor-pointer"
+                                    className="text-slate-600 hover:text-slate-900 cursor-pointer dark:text-slate-300 dark:hover:text-slate-100"
                                   >
                                     丢弃
                                   </button>
@@ -1658,7 +1772,7 @@ export function DataSourcesView({
                                 type="button"
                                 onClick={() => onDeleteQuarantineItem(item)}
                                 title="删除记录"
-                                className="text-red-600 hover:text-red-700 cursor-pointer"
+                                className="text-red-600 hover:text-red-700 cursor-pointer dark:text-red-400"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1680,32 +1794,32 @@ export function DataSourcesView({
         <div className="space-y-6">
           {/* Summary metrics strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-xs text-slate-500">当前热样本总条数</div>
-              <div className="text-2xl font-semibold text-slate-900 mt-1 tabular-nums">{totalHotRecords}</div>
+            <div className="bg-white border border-slate-200 rounded-xl p-4 dark:bg-slate-900 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">当前热样本总条数</div>
+              <div className="text-2xl font-semibold text-slate-900 mt-1 tabular-nums dark:text-slate-100">{totalHotRecords}</div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-xs text-slate-500">公开预聚合桶数量</div>
-              <div className="text-2xl font-semibold text-slate-900 mt-1 tabular-nums">{rollups.length}</div>
+            <div className="bg-white border border-slate-200 rounded-xl p-4 dark:bg-slate-900 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">公开预聚合桶数量</div>
+              <div className="text-2xl font-semibold text-slate-900 mt-1 tabular-nums dark:text-slate-100">{rollups.length}</div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-xs text-slate-500">待处置隔离记录</div>
-              <div className="text-2xl font-semibold text-amber-700 mt-1 tabular-nums">{pendingQuarantineCount}</div>
+            <div className="bg-white border border-slate-200 rounded-xl p-4 dark:bg-slate-900 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">待处置隔离记录</div>
+              <div className="text-2xl font-semibold text-amber-700 mt-1 tabular-nums dark:text-amber-400">{pendingQuarantineCount}</div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-xs text-slate-500">累计幂等去重拦截</div>
-              <div className="text-2xl font-semibold text-slate-900 mt-1 tabular-nums">{totalDeduped}</div>
+            <div className="bg-white border border-slate-200 rounded-xl p-4 dark:bg-slate-900 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">累计幂等去重拦截</div>
+              <div className="text-2xl font-semibold text-slate-900 mt-1 tabular-nums dark:text-slate-100">{totalDeduped}</div>
             </div>
           </div>
 
           {/* Archive & Rollup Actions */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 dark:bg-slate-900 dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs font-medium text-slate-700">目标数据源</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-200">目标数据源</span>
               <select
                 value={selectedStorageSource?.id || ''}
                 onChange={(e) => setStorageSourceId(e.target.value)}
-                className="h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-800"
+                className="h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
               >
                 {sources.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -1720,7 +1834,7 @@ export function DataSourcesView({
                   <button
                     type="button"
                     onClick={() => onGenerateRollups(selectedStorageSource.id, 'minute')}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap shrink-0 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     生成分钟聚合桶
@@ -1728,7 +1842,7 @@ export function DataSourcesView({
                   <button
                     type="button"
                     onClick={() => onGenerateRollups(selectedStorageSource.id, 'hour')}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer whitespace-nowrap shrink-0 dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70"
                   >
                     生成小时聚合桶
                   </button>
@@ -1738,7 +1852,7 @@ export function DataSourcesView({
                 <button
                   type="button"
                   onClick={() => handleExportSourceArchive(selectedStorageSource)}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   <Archive className="w-3.5 h-3.5" />
                   导出冷归档（NDJSON）
@@ -1749,7 +1863,7 @@ export function DataSourcesView({
                   type="button"
                   disabled={cleaningUp}
                   onClick={onCleanupExpired}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 dark:text-red-300 dark:bg-slate-900 dark:border-red-800/60"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   {cleaningUp ? '正在清理...' : '清理过期数据'}
@@ -1759,17 +1873,17 @@ export function DataSourcesView({
           </div>
 
           {/* Storage Allocation Matrix */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200">
-              <h3 className="text-sm font-semibold text-slate-900">数据流分层与存储策略</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">数据流分层与存储策略</h3>
+              <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                 面向托管免费版的轻量分层方案：控制面与近期热样本驻留 Firestore，预留可插拔归档与分析存储演进路径。
               </p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
                     <th className="py-2.5 px-5 whitespace-nowrap">数据类型</th>
                     <th className="py-2.5 px-4 whitespace-nowrap">当前存储层</th>
                     <th className="py-2.5 px-4 whitespace-nowrap">保留周期</th>
@@ -1777,14 +1891,14 @@ export function DataSourcesView({
                     <th className="py-2.5 px-5 whitespace-nowrap">大规模演进方向</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   {STORAGE_LAYERS.map((layer) => (
-                    <tr key={layer.category} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-5 font-medium text-slate-900 whitespace-nowrap">{layer.category}</td>
-                      <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{layer.store}</td>
-                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap tabular-nums">{layer.retention}</td>
-                      <td className="py-3 px-4 text-slate-600">{layer.boundary}</td>
-                      <td className="py-3 px-5 text-slate-500 whitespace-nowrap">{layer.scalePath}</td>
+                    <tr key={layer.category} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/70">
+                      <td className="py-3 px-5 font-medium text-slate-900 whitespace-nowrap dark:text-slate-100">{layer.category}</td>
+                      <td className="py-3 px-4 text-slate-700 whitespace-nowrap dark:text-slate-200">{layer.store}</td>
+                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap tabular-nums dark:text-slate-300">{layer.retention}</td>
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{layer.boundary}</td>
+                      <td className="py-3 px-5 text-slate-500 whitespace-nowrap dark:text-slate-400">{layer.scalePath}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1793,22 +1907,22 @@ export function DataSourcesView({
           </div>
 
           {/* Public Rollup Buckets Table */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200">
-              <h3 className="text-sm font-semibold text-slate-900">近期公开预聚合桶（Rollups）</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">近期公开预聚合桶（Rollups）</h3>
+              <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                 仅包含公开运营与性能指标，安全规则层禁止写入 revenue、avgOrderValue、arpu、customerTag 等敏感字段。
               </p>
             </div>
             {rollups.length === 0 ? (
-              <div className="py-10 px-5 text-center text-xs text-slate-500">
+              <div className="py-10 px-5 text-center text-xs text-slate-500 dark:text-slate-400">
                 暂未生成聚合桶。点击上方「生成分钟聚合桶」或「生成小时聚合桶」即可基于当前热样本计算并同步。
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
                       <th className="py-2.5 px-5 whitespace-nowrap">时间桶</th>
                       <th className="py-2.5 px-4 whitespace-nowrap">粒度</th>
                       <th className="py-2.5 px-4 whitespace-nowrap">指标</th>
@@ -1818,20 +1932,20 @@ export function DataSourcesView({
                       <th className="py-2.5 px-5 text-right whitespace-nowrap">异常点数</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
+                  <tbody className="divide-y divide-slate-100 font-mono tabular-nums dark:divide-slate-800/80">
                     {rollups.slice(0, 20).map((b) => (
-                      <tr key={b.bucketId} className="hover:bg-slate-50/70">
-                        <td className="py-2.5 px-5 text-slate-900 whitespace-nowrap">{b.bucketKey}</td>
-                        <td className="py-2.5 px-4 text-slate-600 font-sans whitespace-nowrap">
+                      <tr key={b.bucketId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/70">
+                        <td className="py-2.5 px-5 text-slate-900 whitespace-nowrap dark:text-slate-100">{b.bucketKey}</td>
+                        <td className="py-2.5 px-4 text-slate-600 font-sans whitespace-nowrap dark:text-slate-300">
                           {b.granularity === 'hour' ? '小时' : '分钟'}
                         </td>
-                        <td className="py-2.5 px-4 text-slate-700 whitespace-nowrap">{b.metric}</td>
-                        <td className="py-2.5 px-4 text-right text-slate-900">{b.count}</td>
-                        <td className="py-2.5 px-4 text-right text-slate-900">{b.mean}</td>
-                        <td className="py-2.5 px-4 text-right text-slate-600">
+                        <td className="py-2.5 px-4 text-slate-700 whitespace-nowrap dark:text-slate-200">{b.metric}</td>
+                        <td className="py-2.5 px-4 text-right text-slate-900 dark:text-slate-100">{b.count}</td>
+                        <td className="py-2.5 px-4 text-right text-slate-900 dark:text-slate-100">{b.mean}</td>
+                        <td className="py-2.5 px-4 text-right text-slate-600 dark:text-slate-300">
                           {b.min} ~ {b.max}
                         </td>
-                        <td className={`py-2.5 px-5 text-right ${b.anomalyCount > 0 ? 'text-amber-700 font-medium' : 'text-slate-500'}`}>
+                        <td className={`py-2.5 px-5 text-right ${b.anomalyCount > 0 ? 'text-amber-700 font-medium dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>
                           {b.anomalyCount}
                         </td>
                       </tr>

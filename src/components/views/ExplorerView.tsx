@@ -274,19 +274,19 @@ export function ExplorerView({
   return (
     <div className="space-y-6">
       {/* Controls bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 dark:bg-slate-900 dark:border-slate-800">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="block text-xs text-slate-500 mb-1">分析模式</label>
-              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg h-9">
+              <label className="block text-xs text-slate-500 mb-1 dark:text-slate-400">分析模式</label>
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg h-9 dark:bg-slate-800">
                 <button
                   type="button"
                   onClick={() => setExplorerMode('trends')}
                   className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     explorerMode === 'trends'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
                   }`}
                 >
                   多维图表分析
@@ -296,8 +296,8 @@ export function ExplorerView({
                   onClick={() => setExplorerMode('kmeans')}
                   className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     explorerMode === 'kmeans'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
                   }`}
                 >
                   K-Means 客户分群
@@ -306,11 +306,11 @@ export function ExplorerView({
             </div>
 
             <div>
-              <label className="block text-xs text-slate-500 mb-1">分析数据源</label>
+              <label className="block text-xs text-slate-500 mb-1 dark:text-slate-400">分析数据源</label>
               <select
                 value={selectedSourceId}
                 onChange={(e) => handleSourceSelect(e.target.value)}
-                className="h-9 px-3 text-sm font-medium bg-white border border-slate-200 rounded-lg text-slate-900"
+                className="h-9 px-3 text-sm font-medium bg-white border border-slate-200 rounded-lg text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100"
               >
                 {sources.map((src) => (
                   <option key={src.id} value={src.id}>
@@ -322,11 +322,11 @@ export function ExplorerView({
 
             {explorerMode === 'trends' ? (
               <div>
-                <label className="block text-xs text-slate-500 mb-1">维度分组 (X 轴)</label>
+                <label className="block text-xs text-slate-500 mb-1 dark:text-slate-400">维度分组 (X 轴)</label>
                 <select
                   value={xField}
                   onChange={(e) => setXField(e.target.value as 'label' | 'region' | 'category')}
-                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900"
+                  className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100"
                 >
                   <option value="label">时间序列</option>
                   <option value="region">业务区域</option>
@@ -336,7 +336,7 @@ export function ExplorerView({
             ) : (
               <>
                 <div>
-                  <label className="block text-xs text-slate-500 mb-1">散点 X 轴特征</label>
+                  <label className="block text-xs text-slate-500 mb-1 dark:text-slate-400">散点 X 轴特征</label>
                   <select
                     aria-label="散点 X 轴特征"
                     value={resolvedClusterX}
@@ -344,7 +344,7 @@ export function ExplorerView({
                       setClusterXKey(e.target.value);
                       setSelectedClusterId(null);
                     }}
-                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900"
+                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100"
                   >
                     {unmaskedNumericFields.map((f) => (
                       <option key={f.key} value={f.key}>
@@ -355,7 +355,7 @@ export function ExplorerView({
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-500 mb-1">散点 Y 轴特征</label>
+                  <label className="block text-xs text-slate-500 mb-1 dark:text-slate-400">散点 Y 轴特征</label>
                   <select
                     aria-label="散点 Y 轴特征"
                     value={resolvedClusterY}
@@ -363,7 +363,7 @@ export function ExplorerView({
                       setClusterYKey(e.target.value);
                       setSelectedClusterId(null);
                     }}
-                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900"
+                    className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100"
                   >
                     {unmaskedNumericFields.map((f) => (
                       <option key={f.key} value={f.key}>
@@ -377,7 +377,7 @@ export function ExplorerView({
           </div>
 
           {explorerMode === 'trends' ? (
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg dark:bg-slate-800">
               {CHART_TYPES.map((ct) => (
                 <button
                   key={ct}
@@ -385,8 +385,8 @@ export function ExplorerView({
                   onClick={() => setChartType(ct)}
                   className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     chartType === ct
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
                   }`}
                 >
                   {CHART_TYPE_META[ct].label}
@@ -396,8 +396,8 @@ export function ExplorerView({
           ) : (
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <label className="block text-xs text-slate-500 mb-1">分群数 (K)</label>
-                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg h-9">
+                <label className="block text-xs text-slate-500 mb-1 dark:text-slate-400">分群数 (K)</label>
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg h-9 dark:bg-slate-800">
                   {[2, 3, 4, 5].map((kVal) => (
                     <button
                       key={kVal}
@@ -408,8 +408,8 @@ export function ExplorerView({
                       }}
                       className={`px-2.5 py-1 text-xs font-mono font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         clusterK === kVal
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
                       }`}
                     >
                       K={kVal}
@@ -419,15 +419,15 @@ export function ExplorerView({
               </div>
 
               <div>
-                <label className="block text-xs text-slate-500 mb-1">聚类特征范围</label>
-                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg h-9">
+                <label className="block text-xs text-slate-500 mb-1 dark:text-slate-400">聚类特征范围</label>
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg h-9 dark:bg-slate-800">
                   <button
                     type="button"
                     onClick={() => setClusterScope('axes')}
                     className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       clusterScope === 'axes'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
                     }`}
                   >
                     X/Y 双特征
@@ -437,8 +437,8 @@ export function ExplorerView({
                     onClick={() => setClusterScope('all')}
                     className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       clusterScope === 'all'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
                     }`}
                   >
                     全部可见特征 ({unmaskedNumericFields.length})
@@ -450,10 +450,10 @@ export function ExplorerView({
         </div>
 
         {explorerMode === 'trends' ? (
-          <div className="space-y-3 pt-2 border-t border-slate-100">
+          <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800/80">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-slate-500 mr-1">对比指标:</span>
+                <span className="text-xs text-slate-500 mr-1 dark:text-slate-400">对比指标:</span>
                 {numericFields.map((f) => {
                   const active = activeYFields.includes(f.key);
                   const masked = maskedFields.includes(f.key);
@@ -464,8 +464,8 @@ export function ExplorerView({
                       onClick={() => toggleMetric(f.key)}
                       className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
                         active
-                          ? 'bg-blue-50 text-blue-700 border-blue-200'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                          ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800/70'
                       }`}
                     >
                       {f.label}
@@ -476,19 +476,19 @@ export function ExplorerView({
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <ChartThemePicker value={chartTheme} onChange={onChangeChartTheme} />
-                <p className="text-xs text-slate-500">{CHART_TYPE_META[chartType].desc}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{CHART_TYPE_META[chartType].desc}</p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs dark:border-slate-800/80">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="inline-flex items-center gap-1.5">
-                  <span className="text-slate-500 whitespace-nowrap">滚动窗口</span>
+                  <span className="text-slate-500 whitespace-nowrap dark:text-slate-400">滚动窗口</span>
                   <select
                     aria-label="滚动统计窗口"
                     value={windowMode}
                     onChange={(e) => setWindowMode(e.target.value as StatsWindowMode)}
-                    className="h-8 px-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800"
+                    className="h-8 px-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                   >
                     {(Object.keys(STATS_WINDOW_LABELS) as StatsWindowMode[]).map((modeKey) => (
                       <option key={modeKey} value={modeKey}>
@@ -499,34 +499,34 @@ export function ExplorerView({
                 </div>
 
                 <div className="inline-flex items-center gap-1.5">
-                  <span className="text-slate-500 whitespace-nowrap">标准差</span>
+                  <span className="text-slate-500 whitespace-nowrap dark:text-slate-400">标准差</span>
                   <select
                     aria-label="标准差口径"
                     value={stdDevMode}
                     onChange={(e) => setStdDevMode(e.target.value as StdDevMode)}
-                    className="h-8 px-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800"
+                    className="h-8 px-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                   >
                     <option value="sample">样本标准差 (n-1)</option>
                     <option value="population">总体标准差 (n)</option>
                   </select>
                 </div>
 
-                <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer whitespace-nowrap">
+                <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer whitespace-nowrap dark:text-slate-300">
                   <input
                     type="checkbox"
                     checked={excludeOutliers}
                     onChange={(e) => setExcludeOutliers(e.target.checked)}
-                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-600 dark:border-slate-700 dark:text-blue-400"
                   />
                   均值剔除 IQR 极端异常值
                 </label>
 
-                <label className="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer whitespace-nowrap">
+                <label className="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer whitespace-nowrap dark:text-slate-200">
                   <input
                     type="checkbox"
                     checked={showForecast}
                     onChange={(e) => setShowForecast(e.target.checked)}
-                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
+                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-600 dark:border-slate-700 dark:text-indigo-400"
                   />
                   线性回归与短期趋势预测
                 </label>
@@ -535,26 +535,26 @@ export function ExplorerView({
               <button
                 type="button"
                 onClick={() => setShowRulesPanel((prev) => !prev)}
-                className="text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap shrink-0 dark:text-blue-400"
               >
                 {showRulesPanel ? '收起统计口径说明' : '查看统计口径与保护规则'}
               </button>
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs text-slate-600 dark:border-slate-800/80 dark:text-slate-300">
             <div className="flex flex-wrap items-center gap-4">
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={standardizeFeatures}
                   onChange={(e) => setStandardizeFeatures(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-600 dark:border-slate-700 dark:text-blue-400"
                 />
                 <span>Z-Score 量纲标准化（消除不同指标单位差异）</span>
               </label>
               <span className="text-slate-300" aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums text-slate-500">
+              <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 聚类算法: K-Means++ · 收敛迭代 {clustering.iterations} 轮 · 轮廓系数{' '}
                 {clustering.silhouetteScore.toFixed(3)} · SSE {clustering.inertia.toFixed(1)}
               </span>
@@ -565,7 +565,7 @@ export function ExplorerView({
                 <button
                   type="button"
                   onClick={() => setSelectedClusterId(null)}
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap"
+                  className="text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap dark:text-blue-400"
                 >
                   查看全部分群
                 </button>
@@ -578,18 +578,18 @@ export function ExplorerView({
       {/* Main Chart Viewport */}
       <section
         ref={chartContainerRef}
-        className="bg-white border border-slate-200 rounded-xl p-5"
+        className="bg-white border border-slate-200 rounded-xl p-5 dark:bg-slate-900 dark:border-slate-800"
       >
         {explorerMode === 'trends' ? (
           <>
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   {activeSource?.name || '数据分析'} — {CHART_TYPE_META[chartType].label}
                 </h2>
                 {summary && primaryField && (
                   <div className="space-y-1 mt-1">
-                    <p className="text-xs text-slate-600 font-mono tabular-nums">
+                    <p className="text-xs text-slate-600 font-mono tabular-nums dark:text-slate-300">
                       {primaryField.label}: 均值 {summary.mean.toFixed(2)} · 中位数 {summary.median.toFixed(2)} ·{' '}
                       标准差({summary.stdDevMode === 'sample' ? 'n-1' : 'n'}){' '}
                       {summary.insufficientSamples
@@ -600,7 +600,7 @@ export function ExplorerView({
                       · 最小 {summary.min.toFixed(2)} · 最大 {summary.max.toFixed(2)} · P95(R-7){' '}
                       {summary.p95.toFixed(2)}
                     </p>
-                    <p className="text-[11px] text-slate-500 tabular-nums">
+                    <p className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
                       窗口 {STATS_WINDOW_LABELS[windowMode]} · 有效 {summary.validCount} 条
                       {summary.ignoredCount > 0 ? ` · 忽略空值/非法值 ${summary.ignoredCount} 条` : ''}
                       {summary.excludedOutlierCount > 0
@@ -615,27 +615,27 @@ export function ExplorerView({
                   </div>
                 )}
               </div>
-              <span className="text-xs font-mono tabular-nums text-slate-500 whitespace-nowrap">
+              <span className="text-xs font-mono tabular-nums text-slate-500 whitespace-nowrap dark:text-slate-400">
                 匹配 {filteredRows.length} 条记录
               </span>
             </div>
 
             {showRulesPanel && (
-              <div className="mb-4 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-900">统计引擎数学规则与异常保护</span>
+              <div className="mb-4 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden dark:bg-slate-800/60 dark:border-slate-800">
+                <div className="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 dark:border-slate-800">
+                  <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">统计引擎数学规则与异常保护</span>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={handleRunConstantGuardTest}
-                      className="h-7 px-2.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+                      className="h-7 px-2.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-100 cursor-pointer whitespace-nowrap dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800"
                     >
                       演练恒定序列 (σ=0)
                     </button>
                     <button
                       type="button"
                       onClick={handleRunLateDataTest}
-                      className="h-7 px-2.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+                      className="h-7 px-2.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-100 cursor-pointer whitespace-nowrap dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800"
                     >
                       演练乱序/迟到重算
                     </button>
@@ -644,13 +644,13 @@ export function ExplorerView({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 text-slate-500 font-medium">
+                      <tr className="border-b border-slate-200 text-slate-500 font-medium dark:border-slate-800 dark:text-slate-400">
                         <th className="py-2 px-4 whitespace-nowrap">指标 / 机制</th>
                         <th className="py-2 px-4 whitespace-nowrap">默认数学定义</th>
                         <th className="py-2 px-4">边界与异常处理规则</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200/70 text-slate-700">
+                    <tbody className="divide-y divide-slate-200/70 text-slate-700 dark:text-slate-200">
                       <tr>
                         <td className="py-2 px-4 font-medium whitespace-nowrap">均值 (Mean)</td>
                         <td className="py-2 px-4 font-mono whitespace-nowrap">Σx / n</td>
@@ -687,7 +687,7 @@ export function ExplorerView({
                   </table>
                 </div>
                 {guardCheckResult && (
-                  <div className="px-4 py-2.5 border-t border-slate-200 bg-white text-xs text-slate-700 font-mono leading-relaxed">
+                  <div className="px-4 py-2.5 border-t border-slate-200 bg-white text-xs text-slate-700 font-mono leading-relaxed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
                     {guardCheckResult}
                   </div>
                 )}
@@ -708,10 +708,10 @@ export function ExplorerView({
             />
 
             {showForecast && primaryField && forecast && (
-              <div className="mt-4 pt-4 border-t border-slate-200 space-y-3">
+              <div className="mt-4 pt-4 border-t border-slate-200 space-y-3 dark:border-slate-800">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h3 className="text-xs font-semibold text-slate-900">
+                    <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                       {primaryField.label} · 未来 {forecast.horizon}{' '}
                       {forecast.xUnit === 'day' ? '天' : '个采样步'}线性趋势预测
                     </h3>
@@ -719,10 +719,10 @@ export function ExplorerView({
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-medium ${
                           forecast.trendDirection === 'up'
-                            ? 'text-emerald-700'
+                            ? 'text-emerald-700 dark:text-emerald-400'
                             : forecast.trendDirection === 'down'
-                              ? 'text-amber-700'
-                              : 'text-slate-600'
+                              ? 'text-amber-700 dark:text-amber-400'
+                              : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         {forecast.trendDirection === 'up' ? (
@@ -740,20 +740,20 @@ export function ExplorerView({
                       </span>
                     )}
                     {!forecastSupportedChart && (
-                      <span className="text-[11px] text-amber-700">
+                      <span className="text-[11px] text-amber-700 dark:text-amber-400">
                         （当前图表/分组不支持叠加曲线，切换为「时间序列 + 折线/面积/组合图」即可查看预测走势）
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] text-slate-500">{forecast.statusNote}</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">{forecast.statusNote}</span>
                 </div>
 
                 {forecast.status === 'ok' ? (
                   <>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                      <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2">
-                        <div className="text-[11px] text-slate-500">斜率 ({forecast.xUnit === 'day' ? '每日' : '每步'})</div>
-                        <div className="font-mono tabular-nums font-semibold text-slate-900 mt-0.5">
+                      <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2 dark:bg-slate-800/60 dark:border-slate-800">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">斜率 ({forecast.xUnit === 'day' ? '每日' : '每步'})</div>
+                        <div className="font-mono tabular-nums font-semibold text-slate-900 mt-0.5 dark:text-slate-100">
                           {forecast.slope >= 0 ? '+' : ''}
                           {forecast.slope.toFixed(2)}
                           {primaryField.unit ? ` ${primaryField.unit}` : ''}
@@ -762,41 +762,41 @@ export function ExplorerView({
                       <div
                         className={`rounded-lg px-3 py-2 border ${
                           forecast.rSquared < 0.3
-                            ? 'bg-amber-50/70 border-amber-200/90'
-                            : 'bg-slate-50 border-slate-200/80'
+                            ? 'bg-amber-50/70 border-amber-200/90 dark:bg-amber-950/40 dark:border-amber-800/60'
+                            : 'bg-slate-50 border-slate-200/80 dark:bg-slate-800/60 dark:border-slate-800'
                         }`}
                       >
-                        <div className="text-[11px] text-slate-500">拟合优度 R² / 残差标准误</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">拟合优度 R² / 残差标准误</div>
                         <div
                           className={`font-mono tabular-nums font-semibold mt-0.5 ${
-                            forecast.rSquared < 0.3 ? 'text-amber-800' : 'text-slate-900'
+                            forecast.rSquared < 0.3 ? 'text-amber-800 dark:text-amber-300' : 'text-slate-900 dark:text-slate-100'
                           }`}
                         >
                           {forecast.rSquared.toFixed(3)} / {forecast.residualStdErr.toFixed(2)}
                         </div>
                       </div>
-                      <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2">
-                        <div className="text-[11px] text-slate-500">
+                      <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2 dark:bg-slate-800/60 dark:border-slate-800">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           {forecast.xUnit === 'day'
                             ? `预计未来 ${forecast.horizon} 天累计 / 日均`
                             : `预计未来 ${forecast.horizon} 步累计 / 步均`}
                         </div>
-                        <div className="font-mono tabular-nums font-semibold text-slate-900 mt-0.5">
+                        <div className="font-mono tabular-nums font-semibold text-slate-900 mt-0.5 dark:text-slate-100">
                           {formatNumber(forecast.predictedTotal, 1)} / {formatNumber(forecast.predictedMean, 1)}
                           {primaryField.unit ? ` ${primaryField.unit}` : ''}
                         </div>
                       </div>
-                      <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2">
-                        <div className="text-[11px] text-slate-500">
+                      <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2 dark:bg-slate-800/60 dark:border-slate-800">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           第 {forecast.horizon} {forecast.xUnit === 'day' ? '天' : '步'}较当前观测变化
                         </div>
                         <div
                           className={`font-mono tabular-nums font-semibold mt-0.5 ${
                             forecast.predictedChangePct === null
-                              ? 'text-slate-600'
+                              ? 'text-slate-600 dark:text-slate-300'
                               : forecast.predictedChangePct >= 0
-                                ? 'text-emerald-700'
-                                : 'text-amber-700'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-amber-700 dark:text-amber-400'
                           }`}
                         >
                           {forecast.predictedChangePct === null
@@ -809,7 +809,7 @@ export function ExplorerView({
                     {forecast.rSquared < 0.3 && (
                       <div
                         role="status"
-                        className="flex items-start gap-2 px-3.5 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900"
+                        className="flex items-start gap-2 px-3.5 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-200"
                       >
                         <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
                         <p className="leading-relaxed">
@@ -821,10 +821,10 @@ export function ExplorerView({
                       </div>
                     )}
 
-                    <div className="overflow-x-auto border border-slate-200/80 rounded-lg">
+                    <div className="overflow-x-auto border border-slate-200/80 rounded-lg dark:border-slate-800">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
+                          <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
                             <th className="py-1.5 px-3 whitespace-nowrap">预测期</th>
                             {forecast.forecast.map((fp) => (
                               <th key={fp.step} className="py-1.5 px-3 whitespace-nowrap text-right font-mono tabular-nums">
@@ -833,20 +833,20 @@ export function ExplorerView({
                             ))}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                           <tr>
-                            <td className="py-1.5 px-3 text-slate-600 whitespace-nowrap">预测值</td>
+                            <td className="py-1.5 px-3 text-slate-600 whitespace-nowrap dark:text-slate-300">预测值</td>
                             {forecast.forecast.map((fp) => (
-                              <td key={fp.step} className="py-1.5 px-3 text-right font-mono tabular-nums font-semibold text-indigo-700 whitespace-nowrap">
+                              <td key={fp.step} className="py-1.5 px-3 text-right font-mono tabular-nums font-semibold text-indigo-700 whitespace-nowrap dark:text-indigo-300">
                                 {formatNumber(fp.predicted, 1)}
                                 {primaryField.unit ? ` ${primaryField.unit}` : ''}
                               </td>
                             ))}
                           </tr>
                           <tr>
-                            <td className="py-1.5 px-3 text-slate-500 whitespace-nowrap">95% 区间</td>
+                            <td className="py-1.5 px-3 text-slate-500 whitespace-nowrap dark:text-slate-400">95% 区间</td>
                             {forecast.forecast.map((fp) => (
-                              <td key={fp.step} className="py-1.5 px-3 text-right font-mono tabular-nums text-[11px] text-slate-500 whitespace-nowrap">
+                              <td key={fp.step} className="py-1.5 px-3 text-right font-mono tabular-nums text-[11px] text-slate-500 whitespace-nowrap dark:text-slate-400">
                                 {formatNumber(fp.lower, 0)} ~ {formatNumber(fp.upper, 0)}
                               </td>
                             ))}
@@ -856,7 +856,7 @@ export function ExplorerView({
                     </div>
                   </>
                 ) : (
-                  <p className="text-xs text-slate-500">{forecast.statusNote}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{forecast.statusNote}</p>
                 )}
               </div>
             )}
@@ -865,14 +865,14 @@ export function ExplorerView({
           <>
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   {activeSource?.name || '数据分析'} — K-Means 客户分群散点分布
                 </h2>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
                   菱形标记代表各群组均值质心；点击下方分群特征行可高亮聚焦对应群体。
                 </p>
               </div>
-              <span className="text-xs font-mono tabular-nums text-slate-500">
+              <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 有效样本 {filteredRows.length} 条 · 共 {clustering.k} 个分群
               </span>
             </div>
@@ -894,11 +894,11 @@ export function ExplorerView({
 
       {/* Cluster Portrait & Centroid Matrix (only in K-Means mode) */}
       {explorerMode === 'kmeans' && clustering.clusters.length > 0 && (
-        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+          <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 dark:border-slate-800">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">分群特征画像与质心均值</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">分群特征画像与质心均值</h3>
+              <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                 点击任意分群行可在散点图与明细表中筛选该群样本。
               </p>
             </div>
@@ -906,7 +906,7 @@ export function ExplorerView({
               <button
                 type="button"
                 onClick={() => setSelectedClusterId(null)}
-                className="text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap"
+                className="text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap dark:text-blue-400"
               >
                 重置筛选
               </button>
@@ -916,7 +916,7 @@ export function ExplorerView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
+                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
                   <th className="py-2.5 px-5 whitespace-nowrap">分群</th>
                   <th className="py-2.5 px-4 whitespace-nowrap">行为特征画像</th>
                   <th className="py-2.5 px-4 whitespace-nowrap text-right">样本数 (占比)</th>
@@ -929,7 +929,7 @@ export function ExplorerView({
                   <th className="py-2.5 px-5 whitespace-nowrap text-right">异常样本</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-100 text-xs dark:divide-slate-800/80">
                 {clustering.clusters.map((cluster) => {
                   const isSelected = activeClusterFilter === cluster.clusterId;
                   return (
@@ -939,10 +939,10 @@ export function ExplorerView({
                         setSelectedClusterId(isSelected ? null : cluster.clusterId)
                       }
                       className={`h-11 transition-colors cursor-pointer ${
-                        isSelected ? 'bg-blue-50/70' : 'hover:bg-slate-50/80'
+                        isSelected ? 'bg-blue-50/70 dark:bg-blue-950/40' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/70'
                       }`}
                     >
-                      <td className="px-5 font-medium text-slate-900 whitespace-nowrap">
+                      <td className="px-5 font-medium text-slate-900 whitespace-nowrap dark:text-slate-100">
                         <span className="inline-flex items-center gap-2">
                           <span
                             className="inline-block w-2.5 h-2.5 rounded-xs shrink-0"
@@ -954,24 +954,24 @@ export function ExplorerView({
                           <span>{cluster.name}</span>
                         </span>
                       </td>
-                      <td className="px-4 text-slate-700 whitespace-nowrap">{cluster.portrait}</td>
-                      <td className="px-4 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
+                      <td className="px-4 text-slate-700 whitespace-nowrap dark:text-slate-200">{cluster.portrait}</td>
+                      <td className="px-4 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap dark:text-slate-100">
                         {cluster.count} 条 ({cluster.sharePct.toFixed(1)}%)
                       </td>
                       {visibleSummaryFields.map((f) => (
                         <td
                           key={f.key}
-                          className="px-4 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap"
+                          className="px-4 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap dark:text-slate-100"
                         >
                           {formatExactNumber(cluster.centroid[f.key], f.unit)}
                         </td>
                       ))}
-                      <td className="px-4 text-slate-600 whitespace-nowrap">
+                      <td className="px-4 text-slate-600 whitespace-nowrap dark:text-slate-300">
                         {cluster.topRegion} · {cluster.topCategory}
                       </td>
                       <td className="px-5 text-right font-mono tabular-nums whitespace-nowrap">
                         {cluster.anomalyCount > 0 ? (
-                          <span className="text-red-600 font-medium">{cluster.anomalyCount}</span>
+                          <span className="text-red-600 font-medium dark:text-red-400">{cluster.anomalyCount}</span>
                         ) : (
                           <span className="text-slate-400">0</span>
                         )}
@@ -986,23 +986,23 @@ export function ExplorerView({
       )}
 
       {/* High-Density Data Table */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <h3 className="text-sm font-semibold text-slate-900">明细数据预览</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">明细数据预览</h3>
             {activeClusterFilter !== null && (
-              <span className="text-xs text-slate-500 font-mono tabular-nums">
+              <span className="text-xs text-slate-500 font-mono tabular-nums dark:text-slate-400">
                 已筛选 {clusterById.get(activeClusterFilter)?.name}（{tableRows.length} 条）
               </span>
             )}
           </div>
           <div className="flex items-center gap-3">
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer whitespace-nowrap">
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer whitespace-nowrap dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={onlyAnomaly}
                 onChange={(e) => setOnlyAnomaly(e.target.checked)}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                className="rounded border-slate-300 text-blue-600 focus:ring-blue-600 dark:border-slate-700 dark:text-blue-400"
               />
               仅看异常点
             </label>
@@ -1013,7 +1013,7 @@ export function ExplorerView({
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="搜索时间/区域/分类"
-                className="h-8 pl-8 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600 w-48"
+                className="h-8 pl-8 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600 w-48 dark:bg-slate-800/60 dark:border-slate-800 dark:focus:bg-slate-900"
               />
             </div>
           </div>
@@ -1022,7 +1022,7 @@ export function ExplorerView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
+              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
                 <th className="py-2.5 px-4 whitespace-nowrap">时间标签</th>
                 {explorerMode === 'kmeans' && (
                   <th className="py-2.5 px-4 whitespace-nowrap">所属分群</th>
@@ -1040,12 +1040,12 @@ export function ExplorerView({
                 <th className="py-2.5 px-4 whitespace-nowrap text-right">状态</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-slate-100 text-xs dark:divide-slate-800/80">
               {tableRows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={fields.length + (explorerMode === 'kmeans' ? 5 : 4)}
-                    className="py-10 text-center text-slate-500"
+                    className="py-10 text-center text-slate-500 dark:text-slate-400"
                   >
                     没有匹配的明细记录
                   </td>
@@ -1061,12 +1061,12 @@ export function ExplorerView({
                         ? clusterById.get(clustering.assignments[row.id] ?? 0)
                         : undefined;
                     return (
-                      <tr key={row.id} className="hover:bg-slate-50/80 transition-colors h-10">
-                        <td className="px-4 font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                      <tr key={row.id} className="hover:bg-slate-50/80 transition-colors h-10 dark:hover:bg-slate-800/70">
+                        <td className="px-4 font-mono tabular-nums text-slate-600 whitespace-nowrap dark:text-slate-300">
                           {row.label}
                         </td>
                         {explorerMode === 'kmeans' && (
-                          <td className="px-4 whitespace-nowrap text-slate-800">
+                          <td className="px-4 whitespace-nowrap text-slate-800 dark:text-slate-200">
                             {clusterMeta ? (
                               <span className="inline-flex items-center gap-1.5">
                                 <span
@@ -1083,8 +1083,8 @@ export function ExplorerView({
                             )}
                           </td>
                         )}
-                        <td className="px-4 text-slate-700 whitespace-nowrap">{row.region}</td>
-                        <td className="px-4 text-slate-700 whitespace-nowrap">{row.category}</td>
+                        <td className="px-4 text-slate-700 whitespace-nowrap dark:text-slate-200">{row.region}</td>
+                        <td className="px-4 text-slate-700 whitespace-nowrap dark:text-slate-200">{row.category}</td>
                         {fields.map((f) => {
                           const masked = maskedFields.includes(f.key);
                           return (
@@ -1092,8 +1092,8 @@ export function ExplorerView({
                               key={f.key}
                               className={`px-4 whitespace-nowrap ${
                                 f.isNumeric
-                                  ? 'text-right font-mono tabular-nums text-slate-900'
-                                  : 'text-slate-700'
+                                  ? 'text-right font-mono tabular-nums text-slate-900 dark:text-slate-100'
+                                  : 'text-slate-700 dark:text-slate-200'
                               }`}
                             >
                               {masked ? (
@@ -1106,9 +1106,9 @@ export function ExplorerView({
                         })}
                         <td className="px-4 text-right whitespace-nowrap">
                           {row.isAnomaly ? (
-                            <span className="font-medium text-red-600">异常</span>
+                            <span className="font-medium text-red-600 dark:text-red-400">异常</span>
                           ) : (
-                            <span className="text-slate-500">正常</span>
+                            <span className="text-slate-500 dark:text-slate-400">正常</span>
                           )}
                         </td>
                       </tr>

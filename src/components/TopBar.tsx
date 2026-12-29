@@ -33,20 +33,20 @@ export function TopBar({
 
   return (
     <>
-      <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="sticky top-0 z-20 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <button
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="打开菜单"
-            className="lg:hidden min-w-[44px] min-h-[44px] -ml-1.5 inline-flex items-center justify-center text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 cursor-pointer shrink-0"
+            className="lg:hidden min-w-[44px] min-h-[44px] -ml-1.5 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
           >
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 text-sm min-w-0">
-            <span className="text-slate-500 hidden sm:inline whitespace-nowrap shrink-0">数澜分析</span>
-            <span className="text-slate-300 hidden sm:inline" aria-hidden="true">/</span>
-            <h1 className="font-semibold text-slate-900 truncate whitespace-nowrap text-sm sm:text-base">
+            <span className="text-slate-500 dark:text-slate-400 hidden sm:inline whitespace-nowrap shrink-0">数澜分析</span>
+            <span className="text-slate-300 dark:text-slate-600 hidden sm:inline" aria-hidden="true">/</span>
+            <h1 className="font-semibold text-slate-900 dark:text-slate-100 truncate whitespace-nowrap text-sm sm:text-base">
               {SECTION_TITLES[activeSection]}
             </h1>
           </div>
@@ -56,7 +56,7 @@ export function TopBar({
           <button
             type="button"
             onClick={() => setDesktopModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-9 sm:px-3 text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-9 sm:px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             aria-label="下载客户端或安装应用"
           >
             <MonitorDown className="w-4 h-4" />
@@ -66,14 +66,14 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenAlerts}
-            className="relative inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-9 sm:px-3 text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="relative inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-9 sm:px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             aria-label="打开异常预警通知"
           >
             <Bell className="w-4 h-4" />
             <span className="hidden sm:inline">预警通知</span>
             {openAlertsCount > 0 && (
               <>
-                <span className="hidden sm:inline font-mono text-xs tabular-nums text-red-600 font-semibold">
+                <span className="hidden sm:inline font-mono text-xs tabular-nums text-red-600 dark:text-red-400 font-semibold">
                   ({openAlertsCount})
                 </span>
                 <span className="sm:hidden absolute top-2 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white font-mono text-[10px] leading-4 text-center tabular-nums font-semibold">
@@ -88,8 +88,8 @@ export function TopBar({
             onClick={onOpenExport}
             className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-3 sm:px-3.5 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               canExport
-                ? 'bg-slate-900 text-white hover:bg-slate-800'
-                : 'bg-slate-200 text-slate-500 hover:bg-slate-300'
+                ? 'bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700'
             }`}
           >
             <Download className="w-4 h-4" />

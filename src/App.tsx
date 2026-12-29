@@ -2319,7 +2319,7 @@ export default function App() {
   const openAlertsCount = alerts.filter((a) => a.status === 'open').length;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <Sidebar
         activeSection={activeSection}
         onSelect={setActiveSection}
@@ -2419,6 +2419,8 @@ export default function App() {
               rollups={rollups}
               canManageSources={canManageSources}
               isSignedIn={Boolean(user)}
+              isEnvWhitelistedAdmin={Boolean(serverSession?.isEnvWhitelistedAdmin)}
+              hasEnvWhitelist={Boolean(serverSession?.hasEnvWhitelist)}
               currentUserId={user?.uid || 'local'}
               onAddSource={handleAddSource}
               onToggleSourceStatus={handleToggleSourceStatus}
@@ -2454,6 +2456,8 @@ export default function App() {
               onRetryDelivery={(al, sim) => void handleRetryAlertDelivery(al, sim)}
               onDiagnoseAlert={handleDiagnoseAlert}
               isSignedIn={Boolean(user)}
+              isEnvWhitelistedAdmin={Boolean(serverSession?.isEnvWhitelistedAdmin)}
+              hasEnvWhitelist={Boolean(serverSession?.hasEnvWhitelist)}
               canManageAlerts={canManageAlerts}
               currentUserId={user?.uid || 'local'}
               focusedAlertId={focusedAlertId}
@@ -2568,20 +2572,20 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 max-w-sm w-full bg-white border border-slate-200 rounded-xl shadow-lg p-4 flex items-start gap-3"
+          className="fixed bottom-5 right-5 z-50 max-w-sm w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg p-4 flex items-start gap-3"
         >
           <AlertTriangle
             className={`w-4 h-4 shrink-0 mt-0.5 ${
               toast.severity === 'critical'
-                ? 'text-red-600'
+                ? 'text-red-600 dark:text-red-400'
                 : toast.severity === 'warning'
-                  ? 'text-amber-600'
-                  : 'text-blue-600'
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-blue-600 dark:text-blue-400'
             }`}
           />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-slate-900">{toast.title}</p>
-            <p className="text-xs text-slate-600 mt-1 leading-relaxed">{toast.message}</p>
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{toast.title}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">{toast.message}</p>
             {toast.severity !== 'info' && (
               <button
                 type="button"
@@ -2589,7 +2593,7 @@ export default function App() {
                   setToast(null);
                   setAlertsDrawerOpen(true);
                 }}
-                className="mt-2 text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer"
+                className="mt-2 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer"
               >
                 查看详情
               </button>
@@ -2599,7 +2603,7 @@ export default function App() {
             type="button"
             onClick={() => setToast(null)}
             aria-label="关闭提示"
-            className="text-slate-400 hover:text-slate-900 cursor-pointer"
+            className="text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

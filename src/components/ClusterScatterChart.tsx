@@ -19,6 +19,7 @@ import {
   type KMeansResult,
 } from '../types';
 import { formatExactNumber, formatNumber, maskFieldValue } from '../lib/stats';
+import { useTheme } from '../lib/theme';
 
 interface ClusterScatterChartProps {
   records: DataRecord[];
@@ -85,9 +86,9 @@ function ClusterTooltip({
   if (!pt) return null;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg px-3.5 py-2.5 shadow-sm text-xs max-w-xs">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3.5 py-2.5 shadow-sm text-xs max-w-xs">
       <div className="flex items-center justify-between gap-3 mb-1.5">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
           <span
             className="inline-block w-2.5 h-2.5 rounded-sm shrink-0"
             style={{ backgroundColor: pt.clusterColor }}
@@ -95,32 +96,32 @@ function ClusterTooltip({
           {pt.isCentroid ? `${pt.clusterName} · 聚类质心` : pt.clusterName}
         </span>
         {pt.isAnomaly && !pt.isCentroid && (
-          <span className="text-red-600 font-medium">异常点</span>
+          <span className="text-red-600 dark:text-red-400 font-medium">异常点</span>
         )}
       </div>
 
-      <p className="text-slate-500 mb-2">{pt.portrait}</p>
+      <p className="text-slate-500 dark:text-slate-400 mb-2">{pt.portrait}</p>
 
-      <div className="space-y-1 border-t border-slate-100 pt-1.5">
+      <div className="space-y-1 border-t border-slate-100 dark:border-slate-800 pt-1.5">
         <div className="flex items-center justify-between gap-4">
-          <span className="text-slate-500">{xField?.label || 'X 轴'}</span>
-          <span className="font-mono tabular-nums font-medium text-slate-900">
+          <span className="text-slate-500 dark:text-slate-400">{xField?.label || 'X 轴'}</span>
+          <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
             {formatExactNumber(pt.sx, xField?.unit)}
           </span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-slate-500">{yField?.label || 'Y 轴'}</span>
-          <span className="font-mono tabular-nums font-medium text-slate-900">
+          <span className="text-slate-500 dark:text-slate-400">{yField?.label || 'Y 轴'}</span>
+          <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
             {formatExactNumber(pt.sy, yField?.unit)}
           </span>
         </div>
         {pt.isCentroid ? (
           <div className="flex items-center justify-between gap-4">
-            <span className="text-slate-500">包含样本</span>
-            <span className="font-mono tabular-nums text-slate-700">{pt.sampleCount} 条</span>
+            <span className="text-slate-500 dark:text-slate-400">包含样本</span>
+            <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">{pt.sampleCount} 条</span>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-4 pt-1 text-slate-500">
+          <div className="flex items-center justify-between gap-4 pt-1 text-slate-500 dark:text-slate-400">
             <span>
               {pt.region} · {pt.category}
             </span>
@@ -149,6 +150,9 @@ export function ClusterScatterChart({
   chartTheme = 'techBlue',
   height = 380,
 }: ClusterScatterChartProps) {
+  const { isDark } = useTheme();
+  const gridStroke = isDark ? '#1E293B' : '#E2E8F0';
+  const tickColor = isDark ? '#94A3B8' : '#64748B';
   const palette = CHART_THEMES[chartTheme].colors;
   const fieldMap = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
   const xField = fieldMap.get(xKey);
@@ -217,12 +221,12 @@ export function ClusterScatterChart({
   if (isFeatureMasked) {
     return (
       <div
-        className="flex flex-col items-center justify-center text-center px-6 bg-slate-50/70 rounded-lg"
+        className="flex flex-col items-center justify-center text-center px-6 bg-slate-50/70 dark:bg-slate-800/50 rounded-lg"
         style={{ height }}
       >
-        <ShieldAlert className="w-6 h-6 text-slate-400 mb-2" />
-        <p className="text-sm font-medium text-slate-700">所选聚类特征字段存在脱敏限制</p>
-        <p className="text-xs text-slate-500 mt-1">
+        <ShieldAlert className="w-6 h-6 text-slate-400 dark:text-slate-500 mb-2" />
+        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">所选聚类特征字段存在脱敏限制</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
           请选择当前角色有权查看的数值字段作为 X / Y 轴，或联系管理员调整字段脱敏策略。
         </p>
       </div>
@@ -232,11 +236,11 @@ export function ClusterScatterChart({
   if (records.length < 2 || clustering.clusters.length === 0) {
     return (
       <div
-        className="flex flex-col items-center justify-center text-center px-6 bg-slate-50/70 rounded-lg"
+        className="flex flex-col items-center justify-center text-center px-6 bg-slate-50/70 dark:bg-slate-800/50 rounded-lg"
         style={{ height }}
       >
-        <p className="text-sm font-medium text-slate-700">样本数量不足，无法执行聚类分析</p>
-        <p className="text-xs text-slate-500 mt-1">至少需要 2 条有效记录以构建散点分群。</p>
+        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">样本数量不足，无法执行聚类分析</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">至少需要 2 条有效记录以构建散点分群。</p>
       </div>
     );
   }
@@ -245,26 +249,26 @@ export function ClusterScatterChart({
     <div style={{ width: '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
         <ScatterChart margin={{ top: 14, right: 20, left: 4, bottom: 10 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+          <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
           <XAxis
             type="number"
             dataKey="sx"
             name={xField?.label || xKey}
-            tick={{ fontSize: 11, fill: '#64748B' }}
+            tick={{ fontSize: 11, fill: tickColor }}
             tickFormatter={(v) => formatNumber(Number(v), 1)}
             label={{
               value: `${xField?.label || xKey}${xField?.unit ? ` (${xField.unit})` : ''}`,
               position: 'insideBottom',
               offset: -4,
               fontSize: 11,
-              fill: '#64748B',
+              fill: tickColor,
             }}
           />
           <YAxis
             type="number"
             dataKey="sy"
             name={yField?.label || yKey}
-            tick={{ fontSize: 11, fill: '#64748B' }}
+            tick={{ fontSize: 11, fill: tickColor }}
             width={58}
             tickFormatter={(v) => formatNumber(Number(v), 1)}
             label={{
@@ -272,12 +276,12 @@ export function ClusterScatterChart({
               angle: -90,
               position: 'insideLeft',
               fontSize: 11,
-              fill: '#64748B',
+              fill: tickColor,
             }}
           />
           <ZAxis type="number" dataKey="sz" range={[55, 160]} />
           <Tooltip
-            cursor={{ strokeDasharray: '3 3', stroke: '#94A3B8' }}
+            cursor={{ strokeDasharray: '3 3', stroke: tickColor }}
             content={
               <ClusterTooltip
                 xField={xField}
@@ -286,7 +290,7 @@ export function ClusterScatterChart({
               />
             }
           />
-          <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+          <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: isDark ? '#CBD5E1' : '#475569' }} />
 
           {clusterSeries.map(({ cluster, points }) => {
             const dimmed = selectedClusterId !== null && selectedClusterId !== cluster.clusterId;
@@ -305,7 +309,7 @@ export function ClusterScatterChart({
           <Scatter
             name="分群质心"
             data={centroidPoints}
-            fill="#0F172A"
+            fill={isDark ? '#E2E8F0' : '#0F172A'}
             shape={<CentroidShape />}
             isAnimationActive={false}
           />

@@ -36,6 +36,7 @@ import {
   type LinearRegressionForecast,
 } from '../types';
 import { formatNumber } from '../lib/stats';
+import { useTheme } from '../lib/theme';
 
 interface ChartRendererProps {
   chartType: ChartType;
@@ -52,8 +53,6 @@ interface ChartRendererProps {
   enableAnimations?: boolean;
 }
 
-const GRID_PROPS = { strokeDasharray: '3 3', stroke: '#E2E8F0', vertical: false } as const;
-const AXIS_TICK = { fontSize: 11, fill: '#64748B' } as const;
 const MARGIN_DEFAULT = { top: 12, right: 16, left: 0, bottom: 4 } as const;
 const ANIM_DURATION_MS = 450;
 const ANIM_EASING = 'ease-out' as const;
@@ -128,13 +127,13 @@ function CustomTooltip({
   const rowPayload = payload[0]?.payload;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg px-3 py-2.5 shadow-sm text-xs">
-      <div className="font-medium text-slate-900 mb-1.5 flex items-center gap-2">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2.5 shadow-sm text-xs">
+      <div className="font-medium text-slate-900 dark:text-slate-100 mb-1.5 flex items-center gap-2">
         <span className="tabular-nums">{label || rowPayload?.label || ''}</span>
         {rowPayload?.__isForecast ? (
-          <span className="text-indigo-600 font-medium">· 趋势预测</span>
+          <span className="text-indigo-600 dark:text-indigo-400 font-medium">· 趋势预测</span>
         ) : rowPayload?.isAnomaly ? (
-          <span className="text-red-600 font-medium">· 异常波动</span>
+          <span className="text-red-600 dark:text-red-400 font-medium">· 异常波动</span>
         ) : null}
       </div>
       <div className="space-y-1">
@@ -157,14 +156,14 @@ function CustomTooltip({
           }
           return (
             <div key={`${displayName}-${idx}`} className="flex items-center justify-between gap-4">
-              <span className="flex items-center gap-1.5 text-slate-600">
+              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                 <span
                   className="inline-block w-2 h-2 rounded-sm shrink-0"
                   style={{ backgroundColor: entry.color || '#2563EB' }}
                 />
                 {displayName}
               </span>
-              <span className="font-mono tabular-nums font-medium text-slate-900">
+              <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
                 {valText}
                 {unit ? ` ${unit}` : ''}
               </span>
@@ -191,6 +190,15 @@ export function ChartRenderer({
   enableAnimations = false,
 }: ChartRendererProps) {
   // Disable SVG path tweening during live streaming so vertex/anomaly dots never lag behind the curve
+  const { isDark } = useTheme();
+  const gridStroke = isDark ? '#1E293B' : '#E2E8F0';
+  const axisTickColor = isDark ? '#94A3B8' : '#64748B';
+  const polarStroke = isDark ? '#334155' : '#CBD5E1';
+  const polarAngleColor = isDark ? '#CBD5E1' : '#334155';
+  const legendColor = isDark ? '#CBD5E1' : '#475569';
+  const dotRingColor = isDark ? '#0F172A' : '#FFFFFF';
+  const gridProps = { strokeDasharray: '3 3', stroke: gridStroke, vertical: false } as const;
+  const axisTick = { fontSize: 11, fill: axisTickColor } as const;
   const shouldAnimate = isLive ? false : enableAnimations;
   const fieldMap = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
 
@@ -360,12 +368,12 @@ export function ChartRenderer({
   if (allRequestedMasked) {
     return (
       <div
-        className="flex flex-col items-center justify-center text-center px-6 bg-slate-50/70 rounded-lg"
+        className="flex flex-col items-center justify-center text-center px-6 bg-slate-50/70 dark:bg-slate-800/50 rounded-lg"
         style={{ height }}
       >
-        <ShieldAlert className="w-6 h-6 text-slate-400 mb-2" />
-        <p className="text-sm font-medium text-slate-700">当前角色无权查看该敏感指标</p>
-        <p className="text-xs text-slate-500 mt-1">
+        <ShieldAlert className="w-6 h-6 text-slate-400 dark:text-slate-500 mb-2" />
+        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">当前角色无权查看该敏感指标</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
           字段已在数据权限策略中脱敏隐藏，如需访问请联系管理员调整角色权限。
         </p>
       </div>
@@ -375,11 +383,11 @@ export function ChartRenderer({
   if (data.length === 0 || activeYFields.length === 0) {
     return (
       <div
-        className="flex flex-col items-center justify-center text-center px-6 bg-slate-50/70 rounded-lg"
+        className="flex flex-col items-center justify-center text-center px-6 bg-slate-50/70 dark:bg-slate-800/50 rounded-lg"
         style={{ height }}
       >
-        <p className="text-sm font-medium text-slate-700">暂无可展示的统计数据</p>
-        <p className="text-xs text-slate-500 mt-1">请调整筛选条件或接入新的数据源。</p>
+        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">暂无可展示的统计数据</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">请调整筛选条件或接入新的数据源。</p>
       </div>
     );
   }
@@ -538,7 +546,7 @@ export function ChartRenderer({
     <>
       <YAxis
         yAxisId={dualAxisConfig.enabled ? 'left' : undefined}
-        tick={AXIS_TICK}
+        tick={axisTick}
         axisLine={false}
         tickLine={false}
         width={52}
@@ -548,7 +556,7 @@ export function ChartRenderer({
         <YAxis
           yAxisId="right"
           orientation="right"
-          tick={AXIS_TICK}
+          tick={axisTick}
           axisLine={false}
           tickLine={false}
           width={52}
@@ -563,11 +571,11 @@ export function ChartRenderer({
       <ResponsiveContainer width="100%" height="100%" debounce={60}>
         {chartType === 'line' && isForecastActive ? (
           <ComposedChart data={seriesData} margin={MARGIN_DEFAULT}>
-            <CartesianGrid {...GRID_PROPS} />
-            <XAxis dataKey={xField} tick={AXIS_TICK} axisLine={{ stroke: '#E2E8F0' }} tickLine={false} minTickGap={24} />
+            <CartesianGrid {...gridProps} />
+            <XAxis dataKey={xField} tick={axisTick} axisLine={{ stroke: gridStroke }} tickLine={false} minTickGap={24} />
             {renderDualYAxes()}
             <Tooltip content={<CustomTooltip fieldMap={fieldMap} forecastUnit={forecastUnit} />} />
-            <Legend iconType="plainline" wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+            <Legend iconType="plainline" wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: legendColor }} />
             {renderForecastOverlays(dualAxisConfig.enabled ? 'left' : undefined)}
             {activeYFields.map((key, idx) => (
               <Line
@@ -579,7 +587,7 @@ export function ChartRenderer({
                 stroke={getColor(idx)}
                 strokeWidth={2}
                 dot={renderSeriesDot(idx, getColor(idx), idx === 0)}
-                activeDot={{ r: 5, stroke: '#FFFFFF', strokeWidth: 2 }}
+                activeDot={{ r: 5, stroke: dotRingColor, strokeWidth: 2 }}
                 isAnimationActive={shouldAnimate}
                 animationDuration={ANIM_DURATION_MS}
                 animationEasing={ANIM_EASING}
@@ -588,11 +596,11 @@ export function ChartRenderer({
           </ComposedChart>
         ) : chartType === 'line' ? (
           <LineChart data={seriesData} margin={MARGIN_DEFAULT}>
-            <CartesianGrid {...GRID_PROPS} />
-            <XAxis dataKey={xField} tick={AXIS_TICK} axisLine={{ stroke: '#E2E8F0' }} tickLine={false} minTickGap={24} />
+            <CartesianGrid {...gridProps} />
+            <XAxis dataKey={xField} tick={axisTick} axisLine={{ stroke: gridStroke }} tickLine={false} minTickGap={24} />
             {renderDualYAxes()}
             <Tooltip content={<CustomTooltip fieldMap={fieldMap} />} />
-            <Legend iconType="plainline" wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+            <Legend iconType="plainline" wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: legendColor }} />
             {activeYFields.map((key, idx) => (
               <Line
                 key={key}
@@ -603,7 +611,7 @@ export function ChartRenderer({
                 stroke={getColor(idx)}
                 strokeWidth={2}
                 dot={renderSeriesDot(idx, getColor(idx), idx === 0)}
-                activeDot={{ r: 5, stroke: '#FFFFFF', strokeWidth: 2 }}
+                activeDot={{ r: 5, stroke: dotRingColor, strokeWidth: 2 }}
                 isAnimationActive={shouldAnimate}
                 animationDuration={ANIM_DURATION_MS}
                 animationEasing={ANIM_EASING}
@@ -613,11 +621,11 @@ export function ChartRenderer({
         ) : chartType === 'area' && isForecastActive ? (
           <ComposedChart data={seriesData} margin={MARGIN_DEFAULT}>
             {renderAreaGradients()}
-            <CartesianGrid {...GRID_PROPS} />
-            <XAxis dataKey={xField} tick={AXIS_TICK} axisLine={{ stroke: '#E2E8F0' }} tickLine={false} minTickGap={24} />
+            <CartesianGrid {...gridProps} />
+            <XAxis dataKey={xField} tick={axisTick} axisLine={{ stroke: gridStroke }} tickLine={false} minTickGap={24} />
             {renderDualYAxes()}
             <Tooltip content={<CustomTooltip fieldMap={fieldMap} forecastUnit={forecastUnit} />} />
-            <Legend iconType="rect" wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+            <Legend iconType="rect" wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: legendColor }} />
             {activeYFields.map((key, idx) => (
               <Area
                 key={key}
@@ -630,7 +638,7 @@ export function ChartRenderer({
                 fillOpacity={1}
                 fill={`url(#grad-${chartTheme}-${key})`}
                 dot={renderSeriesDot(idx, getColor(idx), idx === 0)}
-                activeDot={{ r: 5, stroke: '#FFFFFF', strokeWidth: 2 }}
+                activeDot={{ r: 5, stroke: dotRingColor, strokeWidth: 2 }}
                 isAnimationActive={shouldAnimate}
                 animationDuration={ANIM_DURATION_MS}
                 animationEasing={ANIM_EASING}
@@ -641,11 +649,11 @@ export function ChartRenderer({
         ) : chartType === 'area' ? (
           <AreaChart data={seriesData} margin={MARGIN_DEFAULT}>
             {renderAreaGradients()}
-            <CartesianGrid {...GRID_PROPS} />
-            <XAxis dataKey={xField} tick={AXIS_TICK} axisLine={{ stroke: '#E2E8F0' }} tickLine={false} minTickGap={24} />
+            <CartesianGrid {...gridProps} />
+            <XAxis dataKey={xField} tick={axisTick} axisLine={{ stroke: gridStroke }} tickLine={false} minTickGap={24} />
             {renderDualYAxes()}
             <Tooltip content={<CustomTooltip fieldMap={fieldMap} />} />
-            <Legend iconType="rect" wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+            <Legend iconType="rect" wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: legendColor }} />
             {activeYFields.map((key, idx) => (
               <Area
                 key={key}
@@ -658,7 +666,7 @@ export function ChartRenderer({
                 fillOpacity={1}
                 fill={`url(#grad-${chartTheme}-${key})`}
                 dot={renderSeriesDot(idx, getColor(idx), idx === 0)}
-                activeDot={{ r: 5, stroke: '#FFFFFF', strokeWidth: 2 }}
+                activeDot={{ r: 5, stroke: dotRingColor, strokeWidth: 2 }}
                 isAnimationActive={shouldAnimate}
                 animationDuration={ANIM_DURATION_MS}
                 animationEasing={ANIM_EASING}
@@ -667,11 +675,11 @@ export function ChartRenderer({
           </AreaChart>
         ) : chartType === 'bar' || chartType === 'stackedBar' ? (
           <BarChart data={seriesData} margin={MARGIN_DEFAULT}>
-            <CartesianGrid {...GRID_PROPS} />
-            <XAxis dataKey={xField} tick={AXIS_TICK} axisLine={{ stroke: '#E2E8F0' }} tickLine={false} minTickGap={24} />
-            <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => formatNumber(Number(v), 1)} />
+            <CartesianGrid {...gridProps} />
+            <XAxis dataKey={xField} tick={axisTick} axisLine={{ stroke: gridStroke }} tickLine={false} minTickGap={24} />
+            <YAxis tick={axisTick} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => formatNumber(Number(v), 1)} />
             <Tooltip content={<CustomTooltip fieldMap={fieldMap} />} />
-            <Legend iconType="rect" wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+            <Legend iconType="rect" wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: legendColor }} />
             {activeYFields.map((key, idx) => (
               <Bar
                 key={key}
@@ -702,22 +710,22 @@ export function ChartRenderer({
               animationDuration={ANIM_DURATION_MS}
               animationEasing={ANIM_EASING}
               label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(1)}%`}
-              labelLine={{ stroke: '#94A3B8', strokeWidth: 1 }}
+              labelLine={{ stroke: axisTickColor, strokeWidth: 1 }}
             >
               {aggregatedByGroup.map((entry, idx) => (
                 <Cell key={`slice-${entry.name}`} fill={palette[idx % palette.length]} />
               ))}
             </Pie>
             <Tooltip content={<CustomTooltip fieldMap={fieldMap} />} />
-            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Legend wrapperStyle={{ fontSize: '12px', color: legendColor }} />
           </PieChart>
         ) : chartType === 'radar' ? (
           <RadarChart data={aggregatedByGroup} cx="50%" cy="50%" outerRadius="72%">
-            <PolarGrid stroke="#CBD5E1" />
-            <PolarAngleAxis dataKey="name" tick={{ fontSize: 12, fill: '#334155' }} />
-            <PolarRadiusAxis tick={{ fontSize: 10, fill: '#64748B' }} />
+            <PolarGrid stroke={polarStroke} />
+            <PolarAngleAxis dataKey="name" tick={{ fontSize: 12, fill: polarAngleColor }} />
+            <PolarRadiusAxis tick={{ fontSize: 10, fill: axisTickColor }} />
             <Tooltip content={<CustomTooltip fieldMap={fieldMap} />} />
-            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Legend wrapperStyle={{ fontSize: '12px', color: legendColor }} />
             {activeYFields.slice(0, 3).map((key, idx) => (
               <Radar
                 key={key}
@@ -735,24 +743,24 @@ export function ChartRenderer({
           </RadarChart>
         ) : chartType === 'scatter' ? (
           <ScatterChart margin={{ top: 12, right: 16, left: 0, bottom: 8 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
             <XAxis
               type="number"
               dataKey="sx"
               name={activeYFields.length >= 2 ? getLabel(activeYFields[0]) : '序号'}
-              tick={AXIS_TICK}
+              tick={axisTick}
               tickFormatter={(v) => formatNumber(Number(v), 1)}
             />
             <YAxis
               type="number"
               dataKey="sy"
               name={getLabel(activeYFields[1] || activeYFields[0])}
-              tick={AXIS_TICK}
+              tick={axisTick}
               width={52}
               tickFormatter={(v) => formatNumber(Number(v), 1)}
             />
             <ZAxis type="number" dataKey="sz" range={[50, 180]} />
-            <Tooltip content={<CustomTooltip fieldMap={fieldMap} />} cursor={{ strokeDasharray: '3 3' }} />
+            <Tooltip content={<CustomTooltip fieldMap={fieldMap} />} cursor={{ strokeDasharray: '3 3', stroke: axisTickColor }} />
             <Scatter
               name="观测样本"
               data={scatterPoints.filter((p) => !p.isAnomaly)}
@@ -771,16 +779,16 @@ export function ChartRenderer({
               animationDuration={ANIM_DURATION_MS}
               animationEasing={ANIM_EASING}
             />
-            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Legend wrapperStyle={{ fontSize: '12px', color: legendColor }} />
           </ScatterChart>
         ) : (
           <ComposedChart data={seriesData} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}>
-            <CartesianGrid {...GRID_PROPS} />
-            <XAxis dataKey={xField} tick={AXIS_TICK} axisLine={{ stroke: '#E2E8F0' }} tickLine={false} minTickGap={24} />
-            <YAxis yAxisId="left" tick={AXIS_TICK} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => formatNumber(Number(v), 1)} />
-            <YAxis yAxisId="right" orientation="right" tick={AXIS_TICK} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => formatNumber(Number(v), 1)} />
+            <CartesianGrid {...gridProps} />
+            <XAxis dataKey={xField} tick={axisTick} axisLine={{ stroke: gridStroke }} tickLine={false} minTickGap={24} />
+            <YAxis yAxisId="left" tick={axisTick} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => formatNumber(Number(v), 1)} />
+            <YAxis yAxisId="right" orientation="right" tick={axisTick} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => formatNumber(Number(v), 1)} />
             <Tooltip content={<CustomTooltip fieldMap={fieldMap} forecastUnit={forecastUnit} />} />
-            <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+            <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: legendColor }} />
             <Bar
               yAxisId="left"
               dataKey={activeYFields[0]}
@@ -802,7 +810,7 @@ export function ChartRenderer({
                 stroke={palette[1]}
                 strokeWidth={2}
                 dot={renderSeriesDot(1, palette[1], true)}
-                activeDot={{ r: 5, stroke: '#FFFFFF', strokeWidth: 2 }}
+                activeDot={{ r: 5, stroke: dotRingColor, strokeWidth: 2 }}
                 isAnimationActive={shouldAnimate}
                 animationDuration={ANIM_DURATION_MS}
                 animationEasing={ANIM_EASING}

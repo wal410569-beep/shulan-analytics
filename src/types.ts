@@ -647,6 +647,7 @@ export interface KMeansResult {
   silhouetteScore: number;
   assignments: Record<string, number>;
   clusters: KMeansClusterSummary[];
+  skippedIncompleteCount?: number;
 }
 
 export type ChartThemeId = 'techBlue' | 'businessSlate' | 'vibrantOrange' | 'emeraldForest';

@@ -6,8 +6,11 @@ import {
   computePercentileR7,
   computeSummary,
   evaluateZScore,
+  parseCsvOrJson,
   reconcileTimeSeries,
+  runKMeansClustering,
 } from '../src/lib/stats';
+import { isIpBlocked } from '../src/lib/netGuard';
 import {
   computeBackoffMs,
   computePublicRollups,
@@ -835,6 +838,191 @@ test('server.ts /api/download/android-kit 与 DesktopDownloadModal 保持契约�
   const modalText = fs.readFileSync(path.resolve('src/components/DesktopDownloadModal.tsx'), 'utf8');
   assert.match(modalText, /\/api\/download\/android-kit/);
   assert.match(modalText, /ShuLanAnalytics-Android-Build-Kit\.zip/);
+});
+
+console.log('\n[12/12] 安全加固与数据正确性回归测试 (P0/P1/P2)');
+test('netGuard.isIpBlocked 拦截全部非单播及各类 IPv4-mapped IPv6 地址，放行公网地址', () => {
+  const blocked = [
+    '127.0.0.1',
+    '10.0.0.1',
+    '169.254.169.254',
+    '172.16.0.1',
+    '192.168.1.1',
+    '100.64.0.1',
+    '0.0.0.0',
+    '::1',
+    '::',
+    'fc00::1',
+    'fe80::1',
+    '::ffff:127.0.0.1',
+    '::ffff:7f00:1',
+    '0:0:0:0:0:ffff:7f00:0001',
+    '0:0:0:0:0:ffff:a9fe:a9fe',
+    'not-an-ip',
+  ];
+  for (const ip of blocked) {
+    assert.equal(isIpBlocked(ip), true, `应当拦截受限 IP: ${ip}`);
+  }
+
+  const allowed = ['93.184.216.34', '1.1.1.1', '2606:2800:220:1:248:1893:25c8:1946'];
+  for (const ip of allowed) {
+    assert.equal(isIpBlocked(ip), false, `应当放行公网 IP: ${ip}`);
+  }
+});
+
+test('server.ts 保持管理员白名单 403 门禁与 pinnedHttpRequest 调用', () => {
+  const serverText = fs.readFileSync(path.resolve('server.ts'), 'utf8');
+  assert.match(serverText, /from '\.\/src\/lib\/netGuard\.ts'/);
+  assert.match(serverText, /MAX_CONCURRENT_PROXY_REQUESTS/);
+  assert.match(serverText, /pinnedHttpRequest/);
+  assert.match(serverText, /session\.isEnvWhitelistedAdmin/);
+  assert.match(serverText, /authHeaderType !== 'none'/);
+  assert.match(serverText, /\/api\/sources\/db\/health/);
+  assert.match(serverText, /\/api\/sources\/db\/preview/);
+  assert.match(serverText, /\/api\/alerts\/deliver/);
+});
+
+test('firestore.rules 全 20 位数组校验与数据源归属校验契约生效', () => {
+  const rulesText = fs.readFileSync(path.resolve('firestore.rules'), 'utf8');
+  assert.match(rulesText, /function isStrOrOob\(/);
+  assert.match(rulesText, /function isWidgetOrOob\(/);
+  assert.match(rulesText, /function canWriteDatasetSource\(/);
+  assert.match(rulesText, /'ecommerce', 'cloud_ops', 'user_growth'/);
+});
+
+test('parseCsvOrJson 正确处理 BOM、中文表头、双引号转义、引号内换行、缺失数值与真实时间戳', () => {
+  const csv = [
+    '\uFEFF时间,区域,品类,订单量,备注',
+    '2026-12-01T08:30:00Z,华东,数码,"120","包含""转义""\n和第二行"',
+    '2026-12-01T08:45:00Z,华东,数码,150,正常数值',
+    '2026-12-01T09:00:00Z,华北,服饰,not-a-number,正常备注',
+    '2026-12-01T09:30:00Z,华南,美妆,,空值记录',
+  ].join('\n');
+
+  const res = parseCsvOrJson(csv);
+  assert.equal(res.records.length, 4);
+  assert.equal(res.timestampMode, 'parsed');
+  assert.equal(res.records[0].timestamp, '2026-12-01T08:30:00.000Z');
+  assert.equal(res.records[0]['订单量'], 120);
+  assert.equal(res.records[0]['备注'], '包含"转义"\n和第二行');
+  assert.equal(res.records[1]['订单量'], 150);
+  assert.equal(res.records[2]['订单量'], undefined);
+  assert.equal(res.records[3]['订单量'], undefined);
+  assert.equal(res.invalidNumericCount, 1);
+  assert.equal(res.missingNumericCount, 1);
+  assert.ok((res.warnings?.length ?? 0) > 0);
+});
+
+test('evaluateAlertRuleOnPoint 新维度无历史样本时返回 insufficient_samples 而非回退全局历史', () => {
+  const rule: AlertRuleConfig = {
+    id: 'r_dim',
+    ownerId: 'u1',
+    name: 'Z-Score 分维度预警',
+    sourceId: 'ecommerce',
+    metric: 'orders',
+    mode: 'zscore',
+    operator: 'gt',
+    threshold: 2.5,
+    severity: 'warning',
+    enabled: true,
+    notifyWebhook: false,
+    minSamples: 3,
+    consecutiveRequired: 1,
+    cooldownSeconds: 60,
+    dimensionKey: 'region',
+  };
+  const t0 = 1_700_000_000_000;
+  const globalHistory: DataRecord[] = [100, 102, 98, 101, 99].map((v, i) => ({
+    id: `h_${i}`,
+    timestamp: new Date(t0 + i * 10_000).toISOString(),
+    label: `h${i}`,
+    region: '华东',
+    category: '数码',
+    orders: v,
+  }));
+  const newDimPoint: DataRecord = {
+    id: 'p_new',
+    timestamp: new Date(t0 + 60_000).toISOString(),
+    label: 'p_new',
+    region: '西北',
+    category: '数码',
+    orders: 500,
+  };
+  const outcome = evaluateAlertRuleOnPoint({
+    rule,
+    sourceName: '电商',
+    point: newDimPoint,
+    history: globalHistory,
+    activeAlerts: [],
+    streakMap: new Map(),
+    nowMs: t0 + 60_000,
+    ownerId: 'u1',
+    localOnly: true,
+  });
+  assert.equal(outcome.kind, 'none');
+  if (outcome.kind === 'none') {
+    assert.equal(outcome.reason, 'insufficient_samples');
+  }
+});
+
+test('runKMeansClustering 排除缺失/非有限值样本并统计 skippedIncompleteCount', () => {
+  const fields: FieldDefinition[] = [
+    { key: 'orders', label: '订单量', isNumeric: true, color: '#2563EB' },
+    { key: 'revenue', label: '营收', isNumeric: true, color: '#059669' },
+  ];
+  const rows: DataRecord[] = [
+    { id: 'c1', timestamp: '2026-12-01T00:00:00Z', label: '1', region: '华东', category: 'A', orders: 10, revenue: 100 },
+    { id: 'c2', timestamp: '2026-12-01T00:01:00Z', label: '2', region: '华东', category: 'A', orders: 12, revenue: 110 },
+    { id: 'c3', timestamp: '2026-12-01T00:02:00Z', label: '3', region: '华北', category: 'B', orders: 90, revenue: 900 },
+    { id: 'c4', timestamp: '2026-12-01T00:03:00Z', label: '4', region: '华北', category: 'B', orders: 95, revenue: 920 },
+    { id: 'c_bad', timestamp: '2026-12-01T00:04:00Z', label: '5', region: '华南', category: 'C', orders: 50 },
+  ];
+  const res = runKMeansClustering(rows, ['orders', 'revenue'], fields, 2);
+  assert.equal(res.skippedIncompleteCount, 1);
+  assert.equal(res.assignments.c_bad, undefined);
+  assert.equal(res.clusters.reduce((acc, c) => acc + c.count, 0), 4);
+});
+
+console.log('\n[13/13] 体验优化与双主题契约测试');
+test('parseCsvOrJson 支持字段类型手动覆盖 (number / text)', () => {
+  const csv = [
+    'timestamp,batch_code,score',
+    '2026-12-01T08:00:00Z,001,92',
+    '2026-12-01T08:01:00Z,002,88',
+    '2026-12-01T08:02:00Z,003,not_num',
+  ].join('\n');
+
+  const auto = parseCsvOrJson(csv);
+  assert.equal(auto.fields.find((f) => f.key === 'batch_code')?.isNumeric, true);
+
+  const overridden = parseCsvOrJson(csv, {
+    fieldTypeOverrides: { batch_code: 'text', score: 'number' },
+  });
+  assert.equal(overridden.fields.find((f) => f.key === 'batch_code')?.isNumeric, false);
+  assert.equal(overridden.fields.find((f) => f.key === 'score')?.isNumeric, true);
+  assert.equal(overridden.records[0].batch_code, '1');
+  assert.equal(overridden.records[2].score, undefined);
+  assert.equal(overridden.invalidNumericCount, 1);
+});
+
+test('Tailwind v4 双主题配置与本地全量导出/白名单提示契约完整', () => {
+  const cssText = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
+  assert.match(cssText, /@custom-variant dark \(/);
+  assert.doesNotMatch(cssText, /!important/);
+
+  const htmlText = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  assert.match(htmlText, /shulan_theme_mode/);
+
+  const exportText = fs.readFileSync(path.resolve('src/components/ExportModal.tsx'), 'utf8');
+  assert.match(exportText, /useLocalFullExport/);
+  assert.match(exportText, /本地全量导出/);
+
+  const sourcesText = fs.readFileSync(path.resolve('src/components/views/DataSourcesView.tsx'), 'utf8');
+  assert.match(sourcesText, /导入前预览/);
+  assert.match(sourcesText, /ADMIN_EMAIL_WHITELIST/);
+
+  const alertsText = fs.readFileSync(path.resolve('src/components/views/AlertsView.tsx'), 'utf8');
+  assert.match(alertsText, /ADMIN_EMAIL_WHITELIST/);
 });
 
 console.log(`\n测试汇总: 通过 ${passed} 项，失败 ${failed} 项\n`);

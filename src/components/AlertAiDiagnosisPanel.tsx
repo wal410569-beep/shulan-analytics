@@ -266,23 +266,23 @@ export function AlertAiDiagnosisPanel({
 
   const confidenceBadgeClass =
     diagnosis?.confidence === 'high'
-      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/60'
       : diagnosis?.confidence === 'low'
-        ? 'bg-amber-50 text-amber-700 border-amber-200'
-        : 'bg-blue-50 text-blue-700 border-blue-200';
+        ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800/60'
+        : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60';
 
   const unitSuffix = metricDef?.unit || '';
 
   return (
     <div className="space-y-4">
       {/* Compact Linked Volatility Curve */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5 dark:bg-slate-900 dark:border-slate-800">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h4 className="text-xs font-semibold text-slate-900">
+            <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
               时序波动曲线 · {attribution.metricLabel}
             </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+            <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums dark:text-slate-400">
               基线均值 {isTargetMasked ? '已脱敏' : `${formatExactNumber(attribution.baselineMean)}${unitSuffix}`} ·
               阈值 {formatExactNumber(alert.thresholdValue)}
               {unitSuffix} · 实测 {formatExactNumber(alert.actualValue)}
@@ -293,7 +293,7 @@ export function AlertAiDiagnosisPanel({
             <button
               type="button"
               onClick={() => setHighlight(null)}
-              className="inline-flex items-center gap-1 h-6 px-2 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 cursor-pointer"
+              className="inline-flex items-center gap-1 h-6 px-2 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 cursor-pointer dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-800/60"
             >
               高亮：{activeHighlight.type === 'region' ? '区域' : '品类'} {activeHighlight.value}
               <X className="w-3 h-3" />
@@ -302,11 +302,11 @@ export function AlertAiDiagnosisPanel({
         </div>
 
         {isTargetMasked ? (
-          <div className="h-[132px] flex items-center justify-center rounded-lg bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500">
+          <div className="h-[132px] flex items-center justify-center rounded-lg bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
             目标指标已按当前角色数据权限脱敏隔离，无法展示原始曲线。
           </div>
         ) : seriesPoints.length < 2 ? (
-          <div className="h-[132px] flex items-center justify-center rounded-lg bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500">
+          <div className="h-[132px] flex items-center justify-center rounded-lg bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
             当前数据源可用时序点位不足，暂无法绘制波动曲线。
           </div>
         ) : (
@@ -364,20 +364,20 @@ export function AlertAiDiagnosisPanel({
                     const pt = payload[0]?.payload as AiDiagnosisSeriesPoint | undefined;
                     if (!pt) return null;
                     return (
-                      <div className="bg-white/95 border border-slate-200 rounded-lg shadow-md px-3 py-2 text-[11px] space-y-1">
-                        <div className="font-medium text-slate-900 tabular-nums">{pt.label}</div>
-                        <div className="font-mono tabular-nums text-slate-800">
+                      <div className="bg-white/95 border border-slate-200 rounded-lg shadow-md px-3 py-2 text-[11px] space-y-1 dark:bg-slate-900/95 dark:border-slate-800">
+                        <div className="font-medium text-slate-900 tabular-nums dark:text-slate-100">{pt.label}</div>
+                        <div className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {attribution.metricLabel}：
                           <span className="font-semibold">
                             {formatExactNumber(pt.value)}
                             {unitSuffix}
                           </span>
                         </div>
-                        <div className="text-slate-500">
+                        <div className="text-slate-500 dark:text-slate-400">
                           {pt.region} · {pt.category}
                         </div>
                         {(pt.isAnomaly || pt.inAnomalyWindow) && (
-                          <div className={pt.isAnomaly ? 'text-red-600 font-medium' : 'text-amber-700'}>
+                          <div className={pt.isAnomaly ? 'text-red-600 font-medium dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}>
                             {pt.isAnomaly ? '异常标记点位' : '异常评估窗口'}
                           </div>
                         )}
@@ -408,7 +408,7 @@ export function AlertAiDiagnosisPanel({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
           <span className="inline-flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-red-600 inline-block" />
             异常触发点
@@ -429,12 +429,12 @@ export function AlertAiDiagnosisPanel({
       </div>
 
       {/* AI-Assisted Root-Cause Diagnosis Card */}
-      <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 space-y-4">
+      <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 space-y-4 dark:bg-slate-800/80 dark:border-slate-800">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
-              <Sparkles className="w-4 h-4 text-blue-600" />
-              <h4 className="text-xs font-semibold text-slate-900">AI 辅助根因诊断</h4>
+              <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100">AI 辅助根因诊断</h4>
               {diagnosis && (
                 <span
                   className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium border rounded ${confidenceBadgeClass}`}
@@ -443,7 +443,7 @@ export function AlertAiDiagnosisPanel({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               基于脱敏聚合快照与时序波动走势快速推导关键维度、关联指标与排查建议
             </p>
           </div>
@@ -454,7 +454,7 @@ export function AlertAiDiagnosisPanel({
                 <button
                   type="button"
                   onClick={() => void handleCopy()}
-                  className="inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70"
                 >
                   {copied ? (
                     <>
@@ -471,7 +471,7 @@ export function AlertAiDiagnosisPanel({
                 <button
                   type="button"
                   onClick={handleExportMarkdown}
-                  className="inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer whitespace-nowrap dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70"
                 >
                   <Download className="w-3 h-3" />
                   导出 .md
@@ -484,7 +484,7 @@ export function AlertAiDiagnosisPanel({
                 type="button"
                 disabled={loading || isTargetMasked}
                 onClick={() => void handleDiagnoseClick()}
-                className="inline-flex items-center gap-1 h-7 px-3 text-[11px] font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 h-7 px-3 text-[11px] font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-50 cursor-pointer whitespace-nowrap dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 {loading ? (
                   <>
@@ -509,16 +509,16 @@ export function AlertAiDiagnosisPanel({
 
         {/* Error state (no fake fallback) */}
         {errorMsg && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+          <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-start gap-2.5 dark:bg-red-950/40 dark:border-red-800/60">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5 dark:text-red-400" />
             <div className="flex-1 min-w-0 space-y-1.5">
-              <p className="text-xs text-red-700 leading-relaxed">{errorMsg}</p>
+              <p className="text-xs text-red-700 leading-relaxed dark:text-red-300">{errorMsg}</p>
               {canDiagnose && isSignedIn && (
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => void handleDiagnoseClick()}
-                  className="text-[11px] font-medium text-red-700 underline underline-offset-2 hover:text-red-800 cursor-pointer"
+                  className="text-[11px] font-medium text-red-700 underline underline-offset-2 hover:text-red-800 cursor-pointer dark:text-red-300"
                 >
                   重试诊断
                 </button>
@@ -529,23 +529,23 @@ export function AlertAiDiagnosisPanel({
 
         {/* Loading skeleton */}
         {loading && (
-          <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3 animate-pulse">
-            <div className="flex items-center gap-2 text-xs text-slate-600">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+          <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3 animate-pulse dark:bg-slate-900 dark:border-slate-800">
+            <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 dark:text-blue-400" />
               正在结合时序曲线走势、维度贡献榜与关联指标推导根因假设...
             </div>
-            <div className="h-3 bg-slate-200 rounded w-5/6" />
-            <div className="h-3 bg-slate-100 rounded w-2/3" />
+            <div className="h-3 bg-slate-200 rounded w-5/6 dark:bg-slate-700" />
+            <div className="h-3 bg-slate-100 rounded w-2/3 dark:bg-slate-800" />
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <div className="h-12 bg-slate-100 rounded-lg" />
-              <div className="h-12 bg-slate-100 rounded-lg" />
+              <div className="h-12 bg-slate-100 rounded-lg dark:bg-slate-800" />
+              <div className="h-12 bg-slate-100 rounded-lg dark:bg-slate-800" />
             </div>
           </div>
         )}
 
         {/* Idle / empty state */}
         {!loading && !diagnosis && !errorMsg && (
-          <div className="bg-white border border-dashed border-slate-300 rounded-lg p-4 text-xs text-slate-600 space-y-1.5">
+          <div className="bg-white border border-dashed border-slate-300 rounded-lg p-4 text-xs text-slate-600 space-y-1.5 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300">
             {!isSignedIn ? (
               <p>登录后可手动触发 AI 根因诊断，并将结论持久化至当前告警记录供团队复盘。</p>
             ) : !canDiagnose ? (
@@ -564,16 +564,16 @@ export function AlertAiDiagnosisPanel({
         {!loading && diagnosis && (
           <div className="space-y-3.5">
             {/* Summary + Volatility */}
-            <div className="bg-white border border-slate-200 rounded-lg p-3.5 space-y-2">
-              <p className="text-xs font-medium text-slate-900 leading-relaxed">
+            <div className="bg-white border border-slate-200 rounded-lg p-3.5 space-y-2 dark:bg-slate-900 dark:border-slate-800">
+              <p className="text-xs font-medium text-slate-900 leading-relaxed dark:text-slate-100">
                 {diagnosis.summary}
               </p>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                <span className="font-medium text-slate-700">波动形态：</span>
+              <p className="text-[11px] text-slate-600 leading-relaxed dark:text-slate-300">
+                <span className="font-medium text-slate-700 dark:text-slate-200">波动形态：</span>
                 {diagnosis.volatilityInsight}
               </p>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                <span className="font-medium text-slate-600">置信依据：</span>
+              <p className="text-[11px] text-slate-500 leading-relaxed dark:text-slate-400">
+                <span className="font-medium text-slate-600 dark:text-slate-300">置信依据：</span>
                 {diagnosis.confidenceReason}
               </p>
             </div>
@@ -582,7 +582,7 @@ export function AlertAiDiagnosisPanel({
             {diagnosis.keyDimensions.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h5 className="text-[11px] font-semibold text-slate-700">
+                  <h5 className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                     疑似关键维度（点击可在上方曲线高亮对应点位）
                   </h5>
                 </div>
@@ -607,9 +607,9 @@ export function AlertAiDiagnosisPanel({
                           : Minus;
                     const dirColor =
                       dim.direction === 'up'
-                        ? 'text-red-600'
+                        ? 'text-red-600 dark:text-red-400'
                         : dim.direction === 'down'
-                          ? 'text-amber-700'
+                          ? 'text-amber-700 dark:text-amber-400'
                           : 'text-slate-400';
 
                     return (
@@ -620,22 +620,22 @@ export function AlertAiDiagnosisPanel({
                         onClick={() => handleToggleDimension(dim)}
                         className={`text-left rounded-lg border p-2.5 transition-colors ${
                           dim.dimensionType === 'overall'
-                            ? 'bg-white border-slate-200 cursor-default'
+                            ? 'bg-white border-slate-200 cursor-default dark:bg-slate-900 dark:border-slate-800'
                             : isActive
-                              ? 'bg-amber-50 border-amber-400 cursor-pointer'
-                              : 'bg-white border-slate-200 hover:border-blue-300 cursor-pointer'
+                              ? 'bg-amber-50 border-amber-400 cursor-pointer dark:bg-amber-950/40'
+                              : 'bg-white border-slate-200 hover:border-blue-300 cursor-pointer dark:bg-slate-900 dark:border-slate-800'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-slate-900 truncate">
+                          <span className="text-xs font-medium text-slate-900 truncate dark:text-slate-100">
                             {dim.dimensionValue}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 shrink-0">
+                          <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 shrink-0 dark:text-slate-400">
                             {typeLabel}
                             <DirIcon className={`w-3 h-3 ${dirColor}`} />
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                        <p className="text-[11px] text-slate-600 mt-1 leading-snug dark:text-slate-300">
                           {dim.impactSummary}
                         </p>
                       </button>
@@ -648,8 +648,8 @@ export function AlertAiDiagnosisPanel({
             {/* Correlated drivers */}
             {diagnosis.correlatedDrivers.length > 0 && (
               <div className="space-y-1.5">
-                <h5 className="text-[11px] font-semibold text-slate-700">关联指标因果假设</h5>
-                <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
+                <h5 className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">关联指标因果假设</h5>
+                <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800/80">
                   {diagnosis.correlatedDrivers.map((drv, idx) => {
                     const DirIcon =
                       drv.direction === 'up'
@@ -665,15 +665,15 @@ export function AlertAiDiagnosisPanel({
                         <DirIcon
                           className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
                             drv.direction === 'up'
-                              ? 'text-red-600'
+                              ? 'text-red-600 dark:text-red-400'
                               : drv.direction === 'down'
                                 ? 'text-amber-600'
                                 : 'text-slate-400'
                           }`}
                         />
                         <div className="min-w-0">
-                          <span className="font-medium text-slate-900">{drv.metricLabel}：</span>
-                          <span className="text-slate-600 leading-relaxed">{drv.hypothesis}</span>
+                          <span className="font-medium text-slate-900 dark:text-slate-100">{drv.metricLabel}：</span>
+                          <span className="text-slate-600 leading-relaxed dark:text-slate-300">{drv.hypothesis}</span>
                         </div>
                       </div>
                     );
@@ -685,24 +685,24 @@ export function AlertAiDiagnosisPanel({
             {/* Action checklist */}
             {diagnosis.actionItems.length > 0 && (
               <div className="space-y-1.5">
-                <h5 className="text-[11px] font-semibold text-slate-700">排查与处置建议</h5>
-                <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
+                <h5 className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">排查与处置建议</h5>
+                <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800/80">
                   {diagnosis.actionItems.map((act, idx) => {
                     const pClass =
                       act.priority === 'high'
-                        ? 'text-red-700 bg-red-50 border-red-200'
+                        ? 'text-red-700 bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-950/40 dark:border-red-800/60'
                         : act.priority === 'low'
-                          ? 'text-slate-600 bg-slate-50 border-slate-200'
-                          : 'text-amber-700 bg-amber-50 border-amber-200';
+                          ? 'text-slate-600 bg-slate-50 border-slate-200 dark:text-slate-300 dark:bg-slate-800/60 dark:border-slate-800'
+                          : 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-400 dark:bg-amber-950/40 dark:border-amber-800/60';
                     return (
                       <div key={`${act.title}_${idx}`} className="px-3 py-2 space-y-0.5">
                         <div className="flex items-center gap-2">
                           <span className={`px-1.5 py-0.5 text-[10px] font-medium border rounded ${pClass}`}>
                             {AI_PRIORITY_LABELS[act.priority]}
                           </span>
-                          <span className="text-xs font-medium text-slate-900">{act.title}</span>
+                          <span className="text-xs font-medium text-slate-900 dark:text-slate-100">{act.title}</span>
                         </div>
-                        <p className="text-[11px] text-slate-600 leading-relaxed pl-0.5">
+                        <p className="text-[11px] text-slate-600 leading-relaxed pl-0.5 dark:text-slate-300">
                           {act.detail}
                         </p>
                       </div>

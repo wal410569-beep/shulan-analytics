@@ -717,12 +717,87 @@ export function sanitizeId(raw: string): string {
   return cleaned || `id_${Date.now()}`;
 }
 
-export function parseCsvOrJson(rawText: string): {
+function parseCsvRows(rawCsv: string): string[][] {
+  const input = rawCsv.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (input[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field.trim());
+      field = '';
+    } else if (ch === '\r') {
+      if (input[i + 1] === '\n') i += 1;
+      row.push(field.trim());
+      field = '';
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+    } else if (ch === '\n') {
+      row.push(field.trim());
+      field = '';
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+
+  row.push(field.trim());
+  if (row.some((c) => c.length > 0)) rows.push(row);
+  return rows;
+}
+
+function tryParseImportTimestamp(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const ms = raw >= 1e12 && raw <= 4e12 ? raw : raw >= 1e9 && raw <= 4e9 ? raw * 1000 : Number.NaN;
+    if (!Number.isNaN(ms)) return new Date(ms).toISOString();
+    return null;
+  }
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  // Require date-like structure so plain integers/labels like "123" or "记录1" aren't misparsed as timestamps
+  if (!/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(trimmed) && !/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+    return null;
+  }
+  const parsed = Date.parse(trimmed.replace(/\//g, '-'));
+  if (Number.isNaN(parsed)) return null;
+  return new Date(parsed).toISOString();
+}
+
+export function parseCsvOrJson(
+  rawText: string,
+  options?: { fieldTypeOverrides?: Record<string, 'number' | 'text'> },
+): {
   records: DataRecord[];
   fields: FieldDefinition[];
   error?: string;
+  warnings?: string[];
+  invalidNumericCount?: number;
+  missingNumericCount?: number;
+  timestampMode?: 'parsed' | 'synthetic';
 } {
-  const trimmed = rawText.trim();
+  const trimmed = rawText.replace(/^\uFEFF/, '').trim();
   if (!trimmed) {
     return { records: [], fields: [], error: '内容为空，请输入或上传有效的 CSV / JSON 数据。' };
   }
@@ -753,40 +828,21 @@ export function parseCsvOrJson(rawText: string): {
       return { records: [], fields: [], error: 'JSON 解析失败，请检查括号与引号格式。' };
     }
   } else {
-    const lines = trimmed
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length < 2) {
+    const matrix = parseCsvRows(trimmed);
+    if (matrix.length < 2) {
       return { records: [], fields: [], error: 'CSV 至少需要包含表头行和一行数据。' };
     }
-    const splitLine = (line: string): string[] => {
-      const result: string[] = [];
-      let current = '';
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i += 1) {
-        const ch = line[i];
-        if (ch === '"') {
-          inQuotes = !inQuotes;
-        } else if (ch === ',' && !inQuotes) {
-          result.push(current.trim());
-          current = '';
-        } else {
-          current += ch;
-        }
-      }
-      result.push(current.trim());
-      return result;
-    };
-
-    const headers = splitLine(lines[0]).map((h, idx) => h || `col_${idx + 1}`);
-    rows = lines.slice(1, 501).map((line) => {
-      const values = splitLine(line);
+    const headers = matrix[0].map((h, idx) => h || `col_${idx + 1}`);
+    rows = matrix.slice(1, 501).map((values) => {
       const obj: Record<string, unknown> = {};
       headers.forEach((header, idx) => {
         const rawVal = values[idx] ?? '';
+        if (rawVal === '') {
+          obj[header] = '';
+          return;
+        }
         const asNum = Number(rawVal);
-        obj[header] = rawVal !== '' && Number.isFinite(asNum) ? asNum : rawVal;
+        obj[header] = Number.isFinite(asNum) ? asNum : rawVal;
       });
       return obj;
     });
@@ -797,12 +853,25 @@ export function parseCsvOrJson(rawText: string): {
   }
 
   const keys = Array.from(new Set(rows.flatMap((r) => Object.keys(r)))).slice(0, 16);
+  const overrides = options?.fieldTypeOverrides || {};
   const fields: FieldDefinition[] = keys.map((key, idx) => {
-    const numericCount = rows.filter((r) => {
-      const v = r[key];
-      return typeof v === 'number' && Number.isFinite(v);
-    }).length;
-    const isNumeric = numericCount >= Math.max(1, Math.floor(rows.length * 0.6));
+    const override = overrides[key];
+    let isNumeric: boolean;
+    if (override === 'number') {
+      isNumeric = true;
+    } else if (override === 'text') {
+      isNumeric = false;
+    } else {
+      const nonEmptyCount = rows.filter((r) => {
+        const v = r[key];
+        return v !== null && v !== undefined && !(typeof v === 'string' && v.trim() === '');
+      }).length;
+      const numericCount = rows.filter((r) => {
+        const v = r[key];
+        return typeof v === 'number' && Number.isFinite(v);
+      }).length;
+      isNumeric = nonEmptyCount > 0 && numericCount >= Math.max(1, Math.ceil(nonEmptyCount * 0.6));
+    }
     return {
       key,
       label: key,
@@ -811,18 +880,31 @@ export function parseCsvOrJson(rawText: string): {
     };
   });
 
+  const timestampKey = keys.find((k) =>
+    /^(timestamp|time|date|datetime|created_?at|ts|时间|日期|时间戳)$/i.test(k.trim()),
+  );
   const labelKey =
+    timestampKey ||
     keys.find((k) => /time|date|label|name|month|day|period|时间|日期|名称/i.test(k)) ||
     fields.find((f) => !f.isNumeric)?.key ||
     keys[0];
 
-  const records: DataRecord[] = rows.slice(0, 200).map((row, idx) => {
+  let invalidNumericCount = 0;
+  let missingNumericCount = 0;
+  let parsedTimestampCount = 0;
+  const baseMs = Date.now();
+  const cappedRows = rows.slice(0, 200);
+
+  const records: DataRecord[] = cappedRows.map((row, idx) => {
+    const rawTsCandidate = timestampKey ? row[timestampKey] : row[labelKey];
+    const parsedIso = tryParseImportTimestamp(rawTsCandidate);
+    if (parsedIso) parsedTimestampCount += 1;
     const labelVal = String(row[labelKey] ?? `记录 ${idx + 1}`);
     const regionVal = String(row['region'] ?? row['区域'] ?? '默认');
     const categoryVal = String(row['category'] ?? row['分类'] ?? '导入数据');
     const out: DataRecord = {
       id: `imp_${idx + 1}`,
-      timestamp: new Date(Date.now() - (rows.length - idx) * 60000).toISOString(),
+      timestamp: parsedIso || new Date(baseMs - (cappedRows.length - idx) * 60000).toISOString(),
       label: labelVal,
       region: regionVal,
       category: categoryVal,
@@ -830,7 +912,20 @@ export function parseCsvOrJson(rawText: string): {
     fields.forEach((f) => {
       const v = row[f.key];
       if (f.isNumeric) {
-        out[f.key] = typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0;
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          out[f.key] = v;
+        } else if (v === null || v === undefined || (typeof v === 'string' && v.trim() === '')) {
+          missingNumericCount += 1;
+        } else if (typeof v === 'string') {
+          const coerced = Number(v.trim());
+          if (Number.isFinite(coerced)) {
+            out[f.key] = coerced;
+          } else {
+            invalidNumericCount += 1;
+          }
+        } else {
+          invalidNumericCount += 1;
+        }
       } else {
         out[f.key] = v !== undefined && v !== null ? String(v) : '';
       }
@@ -838,7 +933,27 @@ export function parseCsvOrJson(rawText: string): {
     return out;
   });
 
-  return { records, fields };
+  const timestampMode: 'parsed' | 'synthetic' =
+    parsedTimestampCount > 0 ? 'parsed' : 'synthetic';
+  const warnings: string[] = [];
+  if (invalidNumericCount > 0) {
+    warnings.push(`检测到 ${invalidNumericCount} 个非法非空数值，已留空并计入忽略项（不再静默转为 0）。`);
+  }
+  if (missingNumericCount > 0) {
+    warnings.push(`检测到 ${missingNumericCount} 个缺失数值，统计时将自动忽略。`);
+  }
+  if (timestampMode === 'synthetic') {
+    warnings.push('未识别到可解析的时间列，已按导入前分钟序列生成合成时间。');
+  }
+
+  return {
+    records,
+    fields,
+    invalidNumericCount,
+    missingNumericCount,
+    timestampMode,
+    ...(warnings.length > 0 ? { warnings } : {}),
+  };
 }
 
 export function buildFieldsFromKeys(keys: string[]): FieldDefinition[] {
@@ -892,16 +1007,49 @@ export function runKMeansClustering(
     };
   }
 
-  const effectiveK = clamp(requestedK, 1, records.length);
-  const fieldMap = new Map(fields.map((f) => [f.key, f]));
+  // Filter out records with missing or non-finite values on any selected clustering feature (P2-03)
+  const eligibleRecords: DataRecord[] = [];
+  const rawVectors: number[][] = [];
+  let skippedIncompleteCount = 0;
+  for (const row of records) {
+    const vec: number[] = [];
+    let valid = true;
+    for (const key of validKeys) {
+      const raw = row[key];
+      const num =
+        typeof raw === 'number'
+          ? raw
+          : typeof raw === 'string' && raw.trim() !== ''
+            ? Number(raw)
+            : Number.NaN;
+      if (!Number.isFinite(num)) {
+        valid = false;
+        break;
+      }
+      vec.push(num);
+    }
+    if (valid) {
+      eligibleRecords.push(row);
+      rawVectors.push(vec);
+    } else {
+      skippedIncompleteCount += 1;
+    }
+  }
 
-  // Raw matrix [n x d]
-  const rawVectors = records.map((row) =>
-    validKeys.map((key) => {
-      const v = Number(row[key]);
-      return Number.isFinite(v) ? v : 0;
-    }),
-  );
+  if (eligibleRecords.length === 0) {
+    return {
+      k: 0,
+      iterations: 0,
+      inertia: 0,
+      silhouetteScore: 0,
+      assignments: {},
+      clusters: [],
+      skippedIncompleteCount,
+    };
+  }
+
+  const effectiveK = clamp(requestedK, 1, eligibleRecords.length);
+  const fieldMap = new Map(fields.map((f) => [f.key, f]));
 
   // Compute global mean & std per dimension
   const dim = validKeys.length;
@@ -1071,7 +1219,7 @@ export function runKMeansClustering(
   // Build assignments map & cluster summaries with original-scale centroids
   const assignments: Record<string, number> = {};
   const clusterBuckets: DataRecord[][] = Array.from({ length: effectiveK }, () => []);
-  records.forEach((row, idx) => {
+  eligibleRecords.forEach((row, idx) => {
     const cid = orderedLabels[idx];
     assignments[row.id] = cid;
     clusterBuckets[cid].push(row);
@@ -1082,10 +1230,21 @@ export function runKMeansClustering(
   const clusters: KMeansClusterSummary[] = clusterBuckets.map((bucket, cid) => {
     const centroid: Record<string, number> = {};
     allNumericFields.forEach((f) => {
-      if (bucket.length === 0) {
+      const finiteVals: number[] = [];
+      for (const r of bucket) {
+        const raw = r[f.key];
+        const num =
+          typeof raw === 'number'
+            ? raw
+            : typeof raw === 'string' && raw.trim() !== ''
+              ? Number(raw)
+              : Number.NaN;
+        if (Number.isFinite(num)) finiteVals.push(num);
+      }
+      if (finiteVals.length === 0) {
         centroid[f.key] = 0;
       } else {
-        const avg = bucket.reduce((acc, r) => acc + (Number(r[f.key]) || 0), 0) / bucket.length;
+        const avg = finiteVals.reduce((acc, v) => acc + v, 0) / finiteVals.length;
         centroid[f.key] = Math.round(avg * 100) / 100;
       }
     });
@@ -1136,5 +1295,6 @@ export function runKMeansClustering(
     silhouetteScore: Math.round(silhouetteScore * 1000) / 1000,
     assignments,
     clusters,
+    skippedIncompleteCount,
   };
 }

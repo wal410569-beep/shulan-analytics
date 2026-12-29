@@ -18,8 +18,8 @@ export function SystemHealthBanner({
   const isSevere = health.reason === 'quota_exceeded';
   const Icon = health.reason === 'offline' ? WifiOff : AlertTriangle;
   const colorClasses = isSevere
-    ? 'bg-red-50 border-red-200 text-red-900'
-    : 'bg-amber-50 border-amber-200 text-amber-900';
+    ? 'bg-red-50 border-red-200 text-red-900 dark:bg-red-950/40 dark:border-red-800/60'
+    : 'bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-200';
 
   const badgeText =
     health.reason === 'offline'
@@ -50,7 +50,7 @@ export function SystemHealthBanner({
         type="button"
         onClick={onRetry}
         disabled={retrying}
-        className="inline-flex items-center gap-1.5 h-7 px-3 font-medium bg-white border border-slate-300 text-slate-900 rounded-md hover:bg-slate-50 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1.5 h-7 px-3 font-medium bg-white border border-slate-300 text-slate-900 rounded-md hover:bg-slate-50 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800/70"
       >
         <RefreshCw className={`w-3.5 h-3.5 ${retrying ? 'animate-spin' : ''}`} />
         {retrying ? '正在重连...' : '立即重试同步'}

@@ -243,23 +243,23 @@ export function DashboardView({
     <div
       className={
         isFullscreen
-          ? 'fixed inset-0 z-40 bg-slate-50 overflow-y-auto px-4 sm:px-6 py-4 sm:py-6'
+          ? 'fixed inset-0 z-40 bg-slate-50 overflow-y-auto px-4 sm:px-6 py-4 sm:py-6 dark:bg-slate-800/60'
           : 'space-y-4 sm:space-y-6'
       }
     >
       <div className={isFullscreen ? 'max-w-[1680px] mx-auto space-y-4 sm:space-y-6' : 'space-y-4 sm:space-y-6'}>
         {isFullscreen ? (
-          <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4 dark:bg-slate-900 dark:border-slate-800">
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline gap-3">
-                <h2 className="font-display text-xl font-bold text-slate-900 truncate">
+                <h2 className="font-display text-xl font-bold text-slate-900 truncate dark:text-slate-100">
                   {activeDashboard?.title || '大屏数据看板'}
                 </h2>
-                <span className="font-mono text-xs tabular-nums text-slate-500 whitespace-nowrap">
+                <span className="font-mono text-xs tabular-nums text-slate-500 whitespace-nowrap dark:text-slate-400">
                   {nowText}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-1 truncate">
+              <p className="text-xs text-slate-500 mt-1 truncate dark:text-slate-400">
                 {activeDashboard?.description || '实时业务运行监控大屏'} · 区域：{regionFilter} · 按 Esc 退出全屏
               </p>
             </div>
@@ -270,7 +270,7 @@ export function DashboardView({
                   aria-label="切换展示仪表盘"
                   value={activeDashboard?.id || ''}
                   onChange={(e) => onSelectDashboard(e.target.value)}
-                  className="h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700"
+                  className="h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                 >
                   {dashboards.map((dash) => (
                     <option key={dash.id} value={dash.id}>
@@ -286,7 +286,7 @@ export function DashboardView({
                 aria-label="筛选业务区域"
                 value={regionFilter}
                 onChange={(e) => setRegionFilter(e.target.value)}
-                className="h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700"
+                className="h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
               >
                 <option value="全部">全部区域</option>
                 <option value="华东">华东</option>
@@ -300,8 +300,8 @@ export function DashboardView({
                 onClick={onToggleStream}
                 className={`inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   isStreaming
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 dark:hover:bg-slate-800/70'
                 }`}
               >
                 {isStreaming ? (
@@ -321,7 +321,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={exitFullscreen}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 <Minimize className="w-3.5 h-3.5" />
                 <span>退出全屏</span>
@@ -333,7 +333,7 @@ export function DashboardView({
           <div className="space-y-2.5">
             <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 xl:gap-3">
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-1 p-1 bg-slate-200/60 rounded-lg overflow-x-auto max-w-full min-w-0">
+                <div className="flex items-center gap-1 p-1 bg-slate-200/60 rounded-lg overflow-x-auto max-w-full min-w-0 dark:bg-slate-700/60">
                   {dashboards.map((dash) => (
                     <button
                       key={dash.id}
@@ -341,8 +341,8 @@ export function DashboardView({
                       onClick={() => onSelectDashboard(dash.id)}
                       className={`px-3 py-1.5 min-h-[36px] md:min-h-0 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         activeDashboard?.id === dash.id
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
                       }`}
                     >
                       {dash.title}
@@ -355,7 +355,7 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => setShowNewForm((prev) => !prev)}
-                      className="hidden md:inline-flex items-center gap-1 px-2.5 h-9 text-xs font-medium text-slate-700 hover:text-slate-900 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="hidden md:inline-flex items-center gap-1 px-2.5 h-9 text-xs font-medium text-slate-700 hover:text-slate-900 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 dark:text-slate-200 dark:hover:text-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       新建仪表盘
@@ -367,9 +367,9 @@ export function DashboardView({
                     onClick={() => setMobileControlsOpen((prev) => !prev)}
                     aria-expanded={mobileControlsOpen}
                     aria-controls="dashboard-mobile-controls"
-                    className="md:hidden inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="md:hidden inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70"
                   >
-                    <SlidersHorizontal className="w-3.5 h-3.5 text-slate-600" />
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
                     <span>筛选与控制</span>
                     <ChevronDown
                       className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
@@ -382,11 +382,11 @@ export function DashboardView({
 
               {/* Mobile status summary line when collapsed */}
               {!mobileControlsOpen && (
-                <div className="md:hidden flex items-center justify-between text-[11px] text-slate-500 px-1">
+                <div className="md:hidden flex items-center justify-between text-[11px] text-slate-500 px-1 dark:text-slate-400">
                   <span className="truncate">
                     区域：{regionFilter} · {isStreaming ? `实时推流 (${streamIntervalMs / 1000}s)` : '已暂停推流'}
                   </span>
-                  {editMode && <span className="text-slate-800 font-medium shrink-0">布局编辑中</span>}
+                  {editMode && <span className="text-slate-800 font-medium shrink-0 dark:text-slate-200">布局编辑中</span>}
                 </div>
               )}
 
@@ -394,7 +394,7 @@ export function DashboardView({
                 id="dashboard-mobile-controls"
                 className={`${
                   mobileControlsOpen
-                    ? 'flex bg-white border border-slate-200 rounded-xl p-3'
+                    ? 'flex bg-white border border-slate-200 rounded-xl p-3 dark:bg-slate-900 dark:border-slate-800'
                     : 'hidden'
                 } md:flex md:bg-transparent md:border-0 md:p-0 flex-wrap items-center gap-2`}
               >
@@ -402,7 +402,7 @@ export function DashboardView({
                   <button
                     type="button"
                     onClick={() => setShowNewForm((prev) => !prev)}
-                    className="md:hidden inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-slate-700 hover:text-slate-900 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="md:hidden inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-slate-700 hover:text-slate-900 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 dark:text-slate-200 dark:hover:text-slate-100 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     新建仪表盘
@@ -415,7 +415,7 @@ export function DashboardView({
                   aria-label="筛选业务区域"
                   value={regionFilter}
                   onChange={(e) => setRegionFilter(e.target.value)}
-                  className="h-11 md:h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-slate-400"
+                  className="h-11 md:h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-slate-400 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                 >
                   <option value="全部">全部区域</option>
                   <option value="华东">华东</option>
@@ -428,7 +428,7 @@ export function DashboardView({
                   aria-label="推流频率"
                   value={streamIntervalMs}
                   onChange={(e) => onChangeInterval(Number(e.target.value))}
-                  className="h-11 md:h-9 px-2.5 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-slate-400"
+                  className="h-11 md:h-9 px-2.5 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-slate-400 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
                 >
                   <option value={2500}>每 2.5 秒</option>
                   <option value={5000}>每 5 秒</option>
@@ -440,8 +440,8 @@ export function DashboardView({
                   onClick={onToggleStream}
                   className={`inline-flex items-center gap-1.5 h-11 md:h-9 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isStreaming
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 dark:hover:bg-slate-800/70'
                   }`}
                 >
                   {isStreaming ? (
@@ -480,7 +480,7 @@ export function DashboardView({
                     className={`inline-flex items-center gap-1.5 h-11 md:h-9 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       editMode
                         ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 dark:hover:bg-slate-800/70'
                     }`}
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -491,7 +491,7 @@ export function DashboardView({
                 <button
                   type="button"
                   onClick={enterFullscreen}
-                  className="inline-flex items-center gap-1.5 h-11 md:h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 h-11 md:h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 dark:text-slate-200 dark:bg-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/70 dark:hover:text-slate-100"
                 >
                   <Maximize className="w-3.5 h-3.5" />
                   <span>全屏展示</span>
@@ -505,10 +505,10 @@ export function DashboardView({
       {showNewForm && (
         <form
           onSubmit={handleCreate}
-          className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end gap-3"
+          className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end gap-3 dark:bg-slate-900 dark:border-slate-800"
         >
           <div className="flex-1 min-w-[200px]">
-            <label className="block text-xs font-medium text-slate-600 mb-1">新仪表盘名称</label>
+            <label className="block text-xs font-medium text-slate-600 mb-1 dark:text-slate-300">新仪表盘名称</label>
             <input
               type="text"
               required
@@ -516,15 +516,15 @@ export function DashboardView({
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="例如：华东大区转化专题"
-              className="w-full h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-600"
+              className="w-full h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-600 dark:bg-slate-900 dark:border-slate-800"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">可见范围</label>
+            <label className="block text-xs font-medium text-slate-600 mb-1 dark:text-slate-300">可见范围</label>
             <select
               value={newVisibility}
               onChange={(e) => setNewVisibility(e.target.value as 'private' | 'team')}
-              className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+              className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg dark:bg-slate-900 dark:border-slate-800"
             >
               <option value="team">团队可见</option>
               <option value="private">仅自己可见</option>
@@ -532,14 +532,14 @@ export function DashboardView({
           </div>
           <button
             type="submit"
-            className="h-9 px-4 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+            className="h-9 px-4 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer whitespace-nowrap dark:bg-blue-600 dark:hover:bg-blue-500"
           >
             创建
           </button>
           <button
             type="button"
             onClick={() => setShowNewForm(false)}
-            className="h-9 px-3 text-sm text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap"
+            className="h-9 px-3 text-sm text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap dark:text-slate-300 dark:hover:text-slate-100"
           >
             取消
           </button>
@@ -548,17 +548,17 @@ export function DashboardView({
 
       {/* KPI Summary Cards — independent cards so hover lift & soft shadows never clip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="dashboard-card-interactive bg-white border border-slate-200 rounded-xl">
+        <div className="dashboard-card-interactive bg-white border border-slate-200 rounded-xl dark:bg-slate-900 dark:border-slate-800">
           <div
             key={`kpi-orders-${kpiFlashKey}`}
             className={`p-3.5 sm:p-5 rounded-xl h-full ${kpiFlashKey > 0 ? 'chart-kpi-flash' : ''}`}
           >
-            <div className="text-xs text-slate-500">最新订单量（单）</div>
-            <div className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums transition-colors duration-200">
+            <div className="text-xs text-slate-500 dark:text-slate-400">最新订单量（单）</div>
+            <div className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums transition-colors duration-200 dark:text-slate-100">
               {formatNumber(ordersStats.latest, 0)}
             </div>
-            <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs font-mono tabular-nums text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
-              <span className={`whitespace-nowrap ${ordersStats.deltaPct >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+            <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs font-mono tabular-nums text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug dark:text-slate-400">
+              <span className={`whitespace-nowrap ${ordersStats.deltaPct >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                 {ordersStats.deltaPct >= 0 ? '+' : ''}
                 {ordersStats.deltaPct.toFixed(1)}%
               </span>
@@ -568,26 +568,26 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="dashboard-card-interactive bg-white border border-slate-200 rounded-xl">
+        <div className="dashboard-card-interactive bg-white border border-slate-200 rounded-xl dark:bg-slate-900 dark:border-slate-800">
           <div
             key={`kpi-rev-${kpiFlashKey}`}
             className={`p-3.5 sm:p-5 rounded-xl h-full ${kpiFlashKey > 0 ? 'chart-kpi-flash' : ''}`}
           >
-            <div className="text-xs text-slate-500 flex flex-wrap items-baseline gap-x-1">
+            <div className="text-xs text-slate-500 flex flex-wrap items-baseline gap-x-1 dark:text-slate-400">
               <span>实时交易额（元）</span>
               {revenueMasked && <span className="text-[11px] text-slate-400">已脱敏</span>}
             </div>
-            <div className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums transition-colors duration-200">
+            <div className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums transition-colors duration-200 dark:text-slate-100">
               {revenueMasked ? '******' : `¥${formatNumber(revenueStats.latest, 0)}`}
             </div>
             {revenueMasked ? (
-              <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+              <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug dark:text-slate-400">
                 <span className="whitespace-nowrap">财务敏感字段</span>
                 <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
                 <span className="whitespace-nowrap">需分析师及以上查看</span>
               </div>
             ) : (
-              <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs font-mono tabular-nums text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+              <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs font-mono tabular-nums text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug dark:text-slate-400">
                 <span className="whitespace-nowrap">P95 ¥{formatNumber(revenueStats.p95, 0)}</span>
                 <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
                 <span className="whitespace-nowrap">标准差 {formatNumber(revenueStats.stdDev, 0)}</span>
@@ -596,16 +596,16 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="dashboard-card-interactive bg-white border border-slate-200 rounded-xl">
+        <div className="dashboard-card-interactive bg-white border border-slate-200 rounded-xl dark:bg-slate-900 dark:border-slate-800">
           <div
             key={`kpi-conv-${kpiFlashKey}`}
             className={`p-3.5 sm:p-5 rounded-xl h-full ${kpiFlashKey > 0 ? 'chart-kpi-flash' : ''}`}
           >
-            <div className="text-xs text-slate-500">平均转化率（%）</div>
-            <div className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums transition-colors duration-200">
+            <div className="text-xs text-slate-500 dark:text-slate-400">平均转化率（%）</div>
+            <div className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums transition-colors duration-200 dark:text-slate-100">
               {convStats.mean.toFixed(2)}%
             </div>
-            <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs font-mono tabular-nums text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+            <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs font-mono tabular-nums text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug dark:text-slate-400">
               <span className="whitespace-nowrap">中位数 {convStats.median.toFixed(2)}%</span>
               <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
               <span className="whitespace-nowrap">最新 {convStats.latest.toFixed(2)}%</span>
@@ -613,17 +613,17 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="dashboard-card-interactive bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5">
-          <div className="text-xs text-slate-500">当前窗口异常（点）</div>
-          <div className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <div className="dashboard-card-interactive bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 dark:bg-slate-900 dark:border-slate-800">
+          <div className="text-xs text-slate-500 dark:text-slate-400">当前窗口异常（点）</div>
+          <div className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums flex flex-wrap items-baseline gap-x-2 gap-y-0.5 dark:text-slate-100">
             <span>{totalAnomalies}</span>
             {openAlertsCount > 0 && (
-              <span className="text-xs font-sans font-medium text-red-600 whitespace-nowrap">
+              <span className="text-xs font-sans font-medium text-red-600 whitespace-nowrap dark:text-red-400">
                 {openAlertsCount} 条待处理
               </span>
             )}
           </div>
-          <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+          <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug dark:text-slate-400">
             <span className="whitespace-nowrap">{isSignedIn ? '滚动窗口统计' : '本地演示流'}</span>
             <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
             <span className="whitespace-nowrap">{sources.length} 个可见数据源</span>
@@ -633,7 +633,7 @@ export function DashboardView({
 
       {/* Edit mode action bar */}
       {editMode && activeDashboard && (
-        <div className="bg-slate-900 text-white rounded-xl px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-slate-900 text-white rounded-xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 dark:bg-blue-600">
           <p className="text-xs sm:text-sm">
             正在编辑「{activeDashboard.title}」布局 · 可调整顺序、宽度或增删图表组件。
           </p>
@@ -665,16 +665,16 @@ export function DashboardView({
 
       {/* Widget Grid */}
       {activeDashboard && activeDashboard.widgets.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
-          <p className="text-sm font-medium text-slate-900">当前仪表盘暂无图表组件</p>
-          <p className="text-xs text-slate-500 mt-1.5 mb-5">
+        <div className="bg-white border border-slate-200 rounded-xl p-12 text-center dark:bg-slate-900 dark:border-slate-800">
+          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">当前仪表盘暂无图表组件</p>
+          <p className="text-xs text-slate-500 mt-1.5 mb-5 dark:text-slate-400">
             添加折线图、柱状图、环形图、雷达图或散点图来定制你的分析视图。
           </p>
           {canEditDashboard && (
             <button
               type="button"
               onClick={onOpenAddWidget}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               <Plus className="w-4 h-4" />
               添加首个图表
@@ -697,13 +697,13 @@ export function DashboardView({
               <section
                 key={widget.id}
                 ref={idx === 0 ? firstChartContainerRef : undefined}
-                className={`group chart-card-enter dashboard-card-interactive bg-white border border-slate-200 rounded-xl p-5 flex flex-col ${
+                className={`group chart-card-enter dashboard-card-interactive bg-white border border-slate-200 rounded-xl p-5 flex flex-col  dark:bg-slate-900 dark:border-slate-800${
                   isFull ? 'lg:col-span-2' : 'lg:col-span-1'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3 mb-4">
                   <div className="min-w-0">
-                    <h2 className="text-sm font-semibold text-slate-900 truncate flex items-center gap-2">
+                    <h2 className="text-sm font-semibold text-slate-900 truncate flex items-center gap-2 dark:text-slate-100">
                       {isLiveTimeSeries && (
                         <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
@@ -712,7 +712,7 @@ export function DashboardView({
                       )}
                       <span className="truncate">{widget.title}</span>
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">
+                    <p className="text-xs text-slate-500 mt-0.5 truncate dark:text-slate-400">
                       {source ? (
                         <>
                           {source.name}
@@ -744,7 +744,7 @@ export function DashboardView({
                             disabled={idx === 0}
                             title="前移"
                             aria-label="前移组件"
-                            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded disabled:opacity-30 cursor-pointer transition-colors"
+                            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded disabled:opacity-30 cursor-pointer transition-colors dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800"
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
                           </button>
@@ -754,7 +754,7 @@ export function DashboardView({
                             disabled={idx === activeDashboard.widgets.length - 1}
                             title="后移"
                             aria-label="后移组件"
-                            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded disabled:opacity-30 cursor-pointer transition-colors"
+                            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded disabled:opacity-30 cursor-pointer transition-colors dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800"
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </button>
@@ -765,8 +765,8 @@ export function DashboardView({
                         onClick={() => toggleSpan(widget.id)}
                         title={isFull ? '设为半宽' : '设为全宽'}
                         aria-label={isFull ? '设为半宽' : '设为全宽'}
-                        className={`p-1.5 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition-colors ${
-                          editMode ? 'text-slate-500 rounded' : 'text-slate-400 rounded-md'
+                        className={`p-1.5 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition-colors  dark:hover:text-slate-100 dark:hover:bg-slate-800${
+                          editMode ? 'text-slate-500 rounded dark:text-slate-400' : 'text-slate-400 rounded-md'
                         }`}
                       >
                         {isFull ? (
@@ -780,8 +780,8 @@ export function DashboardView({
                         onClick={() => onEditWidget(widget)}
                         title="编辑组件"
                         aria-label="编辑组件"
-                        className={`p-1.5 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition-colors ${
-                          editMode ? 'text-slate-500 rounded' : 'text-slate-400 rounded-md'
+                        className={`p-1.5 hover:text-slate-900 hover:bg-slate-100 cursor-pointer transition-colors  dark:hover:text-slate-100 dark:hover:bg-slate-800${
+                          editMode ? 'text-slate-500 rounded dark:text-slate-400' : 'text-slate-400 rounded-md'
                         }`}
                       >
                         <Settings2 className="w-3.5 h-3.5" />
@@ -792,7 +792,7 @@ export function DashboardView({
                           onClick={() => deleteWidget(widget.id)}
                           title="移除组件"
                           aria-label="移除组件"
-                          className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer transition-colors"
+                          className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer transition-colors dark:text-red-400"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -803,14 +803,14 @@ export function DashboardView({
 
                 {isRestrictedSource || isMissingSource ? (
                   <div
-                    className="flex flex-col items-center justify-center text-center px-6 bg-slate-50/70 rounded-lg border border-dashed border-slate-200"
+                    className="flex flex-col items-center justify-center text-center px-6 bg-slate-50/70 rounded-lg border border-dashed border-slate-200 dark:bg-slate-800/70 dark:border-slate-800"
                     style={{ height: isFullscreen ? (isFull ? 360 : 320) : isFull ? 310 : 270 }}
                   >
                     <Lock className="w-5 h-5 text-slate-400 mb-2" aria-hidden="true" />
-                    <p className="text-sm font-medium text-slate-700">
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
                       {isRestrictedSource ? '当前视角无权查看该数据源' : '关联数据源已失效'}
                     </p>
-                    <p className="text-xs text-slate-500 mt-1 max-w-sm leading-relaxed">
+                    <p className="text-xs text-slate-500 mt-1 max-w-sm leading-relaxed dark:text-slate-400">
                       {isRestrictedSource
                         ? '该监控视图涉及分析师及以上权限数据，可在权限管理中切换至「分析师」演示视角或登录后解锁查看。'
                         : '原数据源可能已被删除或尚未配置，请编辑此组件重新绑定有效数据源。'}

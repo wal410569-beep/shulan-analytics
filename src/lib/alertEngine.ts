@@ -104,7 +104,8 @@ export function evaluateAlertRuleOnPoint(params: {
     cfg.dimensionKey === 'none'
       ? history
       : history.filter((r) => resolveDimensionValue(r, cfg.dimensionKey) === dimensionValue);
-  const histVals = extractMetricValues(histScoped.length > 0 ? histScoped : history, rule.metric);
+  // P1-11: Do not borrow global baseline for a brand-new dimension with no history.
+  const histVals = extractMetricValues(histScoped, rule.metric);
   const totalSamples = histVals.length + 1;
 
   if (!params.ignoreMinSamples && totalSamples < cfg.minSamples) {

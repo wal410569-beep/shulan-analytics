@@ -7,11 +7,15 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  Monitor,
+  Moon,
   Plus,
   ServerCog,
   ShieldCheck,
+  Sun,
   X,
 } from 'lucide-react';
+import { useTheme, type ThemeMode } from '../lib/theme';
 import clsx from 'clsx';
 import {
   ROLE_LABELS,
@@ -67,6 +71,7 @@ export function Sidebar({
 }: SidebarProps) {
   const [creatingWs, setCreatingWs] = useState(false);
   const [newWsName, setNewWsName] = useState('');
+  const { mode: themeMode, setMode: setThemeMode } = useTheme();
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0];
 
@@ -79,28 +84,34 @@ export function Sidebar({
     setCreatingWs(false);
   };
 
+  const themeOptions: Array<{ id: ThemeMode; label: string; icon: typeof Sun }> = [
+    { id: 'light', label: '浅色', icon: Sun },
+    { id: 'dark', label: '深色', icon: Moon },
+    { id: 'system', label: '系统', icon: Monitor },
+  ];
+
   const sidebarBody = (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200 w-60 select-none">
+    <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 w-60 select-none">
       {/* Brand header */}
-      <div className="h-14 px-5 flex items-center justify-between border-b border-slate-100">
-        <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+      <div className="h-14 px-5 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
+        <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0">
           数澜分析
         </span>
         <button
           type="button"
           onClick={onCloseMobile}
           aria-label="关闭导航"
-          className="lg:hidden min-w-[44px] min-h-[44px] -mr-2 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-100 cursor-pointer"
+          className="lg:hidden min-w-[44px] min-h-[44px] -mr-2 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       {/* Workspace switcher */}
-      <div className="px-3 py-3 border-b border-slate-100 space-y-2">
+      <div className="px-3 py-3 border-b border-slate-100 dark:border-slate-800 space-y-2">
         <div className="flex items-center justify-between px-1">
-          <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5 text-slate-400" />
+          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <Building2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
             工作区
           </span>
           {isSignedIn && (
@@ -109,7 +120,7 @@ export function Sidebar({
               onClick={() => setCreatingWs((prev) => !prev)}
               aria-label="新建工作区"
               title="新建工作区"
-              className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded cursor-pointer"
+              className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -120,7 +131,7 @@ export function Sidebar({
           aria-label="切换工作区"
           value={activeWorkspace?.id || ''}
           onChange={(e) => onSelectWorkspace(e.target.value)}
-          className="w-full h-8 px-2.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-slate-400"
+          className="w-full h-8 px-2.5 text-xs font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-400 dark:focus:border-slate-500"
         >
           {workspaces.map((ws) => (
             <option key={ws.id} value={ws.id}>
@@ -130,9 +141,9 @@ export function Sidebar({
         </select>
 
         {activeWorkspace && (
-          <p className="px-1 text-[11px] text-slate-500 truncate">
+          <p className="px-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
             {WORKSPACE_ROLE_LABELS[activeWorkspace.role]}
-            <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+            <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
             {activeWorkspace.isDefaultLocal ? '本地演示' : '独立隔离'}
           </p>
         )}
@@ -146,12 +157,12 @@ export function Sidebar({
               value={newWsName}
               onChange={(e) => setNewWsName(e.target.value)}
               placeholder="输入新工作区名称"
-              className="w-full h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-blue-600"
+              className="w-full h-8 px-2.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-md focus:outline-none focus:border-blue-600 dark:focus:border-blue-500"
             />
             <div className="flex items-center gap-1.5">
               <button
                 type="submit"
-                className="flex-1 h-7 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 cursor-pointer"
+                className="flex-1 h-7 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 cursor-pointer"
               >
                 创建
               </button>
@@ -161,7 +172,7 @@ export function Sidebar({
                   setCreatingWs(false);
                   setNewWsName('');
                 }}
-                className="px-2 h-7 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+                className="px-2 h-7 text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
               >
                 取消
               </button>
@@ -186,8 +197,8 @@ export function Sidebar({
               className={clsx(
                 'w-full flex items-center justify-between gap-3 px-3 min-h-[44px] lg:min-h-0 py-2.5 text-sm rounded-lg transition-colors cursor-pointer whitespace-nowrap',
                 active
-                  ? 'bg-slate-900 text-white font-medium'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80',
+                  ? 'bg-slate-900 dark:bg-blue-600 text-white font-medium'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/80',
               )}
             >
               <span className="flex items-center gap-2.5">
@@ -198,7 +209,7 @@ export function Sidebar({
                 <span
                   className={clsx(
                     'font-mono text-xs tabular-nums',
-                    active ? 'text-red-300' : 'text-red-600 font-semibold',
+                    active ? 'text-red-200' : 'text-red-600 dark:text-red-400 font-semibold',
                   )}
                 >
                   {openAlertsCount}
@@ -209,16 +220,47 @@ export function Sidebar({
         })}
       </nav>
 
+      {/* Appearance switcher */}
+      <div className="px-3 py-2.5 border-t border-slate-100 dark:border-slate-800">
+        <div
+          role="group"
+          aria-label="外观主题"
+          className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800"
+        >
+          {themeOptions.map((opt) => {
+            const Icon = opt.icon;
+            const selected = themeMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setThemeMode(opt.id)}
+                className={clsx(
+                  'inline-flex items-center justify-center gap-1 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
+                  selected
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100',
+                )}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Account section */}
-      <div className="p-3 border-t border-slate-100">
+      <div className="p-3 border-t border-slate-100 dark:border-slate-800">
         {!isAuthReady ? (
-          <div className="h-12 rounded-lg bg-slate-100 animate-pulse" />
+          <div className="h-12 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
         ) : isSignedIn && userProfile ? (
-          <div className="px-2.5 py-2 rounded-lg bg-slate-50">
+          <div className="px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/80">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-slate-900 truncate">{userProfile.displayName}</p>
-                <p className="text-xs text-slate-500 truncate">
+                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{userProfile.displayName}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                   {ROLE_LABELS[userProfile.role]} · {userProfile.department}
                 </p>
               </div>
@@ -227,7 +269,7 @@ export function Sidebar({
                 onClick={onSignOut}
                 title="退出登录"
                 aria-label="退出登录"
-                className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 rounded-md transition-colors cursor-pointer shrink-0"
+                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-700 rounded-md transition-colors cursor-pointer shrink-0"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -235,14 +277,14 @@ export function Sidebar({
           </div>
         ) : (
           <div className="space-y-2">
-            <p className="text-xs text-slate-500 px-1 leading-relaxed">
+            <p className="text-xs text-slate-500 dark:text-slate-400 px-1 leading-relaxed">
               当前为本地演示模式（默认观察者视角），登录后启用多工作区隔离与云端分级鉴权。
             </p>
             <button
               type="button"
               onClick={onSignIn}
               disabled={isSigningIn}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 dark:hover:bg-blue-500 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogIn className="w-4 h-4 shrink-0" />
               {isSigningIn ? '正在打开登录...' : '使用 Google 登录'}

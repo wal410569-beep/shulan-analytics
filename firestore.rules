@@ -89,16 +89,48 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    function isStrOrOob(arr, idx) {
+      return arr.size() <= idx || (arr[idx] is string && arr[idx].size() <= 120);
+    }
+
     function isValidOptionalStringArray(arr, maxLen) {
       return arr is list
         && arr.size() <= maxLen
-        && (arr.size() == 0 || arr[0] is string);
+        && isStrOrOob(arr, 0) && isStrOrOob(arr, 1) && isStrOrOob(arr, 2) && isStrOrOob(arr, 3) && isStrOrOob(arr, 4)
+        && isStrOrOob(arr, 5) && isStrOrOob(arr, 6) && isStrOrOob(arr, 7) && isStrOrOob(arr, 8) && isStrOrOob(arr, 9)
+        && isStrOrOob(arr, 10) && isStrOrOob(arr, 11) && isStrOrOob(arr, 12) && isStrOrOob(arr, 13) && isStrOrOob(arr, 14)
+        && isStrOrOob(arr, 15) && isStrOrOob(arr, 16) && isStrOrOob(arr, 17) && isStrOrOob(arr, 18) && isStrOrOob(arr, 19);
+    }
+
+    function isWidgetOrOob(arr, idx) {
+      return arr.size() <= idx || (
+        arr[idx] is map
+        && arr[idx].keys().hasAll(['id', 'title', 'chartType', 'sourceId'])
+        && arr[idx].id is string && arr[idx].id.size() >= 1 && arr[idx].id.size() <= 128
+        && arr[idx].title is string && arr[idx].title.size() >= 1 && arr[idx].title.size() <= 80
+        && arr[idx].chartType is string && arr[idx].chartType.size() >= 1 && arr[idx].chartType.size() <= 32
+        && arr[idx].sourceId is string && arr[idx].sourceId.size() >= 1 && arr[idx].sourceId.size() <= 128
+      );
     }
 
     function isValidWidgetArray(arr, maxLen) {
       return arr is list
         && arr.size() <= maxLen
-        && (arr.size() == 0 || (arr[0] is map && arr[0].keys().hasAll(['id', 'title', 'chartType', 'sourceId'])));
+        && isWidgetOrOob(arr, 0) && isWidgetOrOob(arr, 1) && isWidgetOrOob(arr, 2) && isWidgetOrOob(arr, 3) && isWidgetOrOob(arr, 4)
+        && isWidgetOrOob(arr, 5) && isWidgetOrOob(arr, 6) && isWidgetOrOob(arr, 7) && isWidgetOrOob(arr, 8) && isWidgetOrOob(arr, 9)
+        && isWidgetOrOob(arr, 10) && isWidgetOrOob(arr, 11) && isWidgetOrOob(arr, 12) && isWidgetOrOob(arr, 13) && isWidgetOrOob(arr, 14)
+        && isWidgetOrOob(arr, 15) && isWidgetOrOob(arr, 16) && isWidgetOrOob(arr, 17) && isWidgetOrOob(arr, 18) && isWidgetOrOob(arr, 19);
+    }
+
+    function dataSourcePath(workspaceId, sourceId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/dataSources/$(sourceId);
+    }
+
+    function canWriteDatasetSource(workspaceId, sourceId) {
+      return sourceId in ['ecommerce', 'cloud_ops', 'user_growth']
+        || isWorkspaceAdmin(workspaceId)
+        || (exists(dataSourcePath(workspaceId, sourceId))
+          && get(dataSourcePath(workspaceId, sourceId)).data.ownerId == request.auth.uid);
     }
 
     // ---------------------------------------------------------
@@ -1034,15 +1066,17 @@ service cloud.firestore {
         allow create: if isValidId(workspaceId)
           && isValidId(sourceId)
           && isValidId(recordId)
-          && isWorkspaceAnalystOrAbove(workspaceId)
           && isValidPublicDatasetRecord(incoming(), sourceId, recordId)
-          && incoming().createdAt == request.time;
+          && incoming().createdAt == request.time
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && canWriteDatasetSource(workspaceId, sourceId);
         allow update: if isValidId(workspaceId)
           && isValidId(sourceId)
           && isValidId(recordId)
-          && isWorkspaceAnalystOrAbove(workspaceId)
           && isValidPublicDatasetRecord(incoming(), sourceId, recordId)
-          && incoming().createdAt == existing().createdAt;
+          && incoming().createdAt == existing().createdAt
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && canWriteDatasetSource(workspaceId, sourceId);
         allow delete: if isValidId(workspaceId) && isValidId(sourceId) && isValidId(recordId)
           && isWorkspaceAdmin(workspaceId);
       }
@@ -1057,15 +1091,17 @@ service cloud.firestore {
         allow create: if isValidId(workspaceId)
           && isValidId(sourceId)
           && isValidId(recordId)
-          && isWorkspaceAnalystOrAbove(workspaceId)
           && isValidAnalystDatasetRecord(incoming(), sourceId, recordId)
-          && incoming().createdAt == request.time;
+          && incoming().createdAt == request.time
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && canWriteDatasetSource(workspaceId, sourceId);
         allow update: if isValidId(workspaceId)
           && isValidId(sourceId)
           && isValidId(recordId)
-          && isWorkspaceAnalystOrAbove(workspaceId)
           && isValidAnalystDatasetRecord(incoming(), sourceId, recordId)
-          && incoming().createdAt == existing().createdAt;
+          && incoming().createdAt == existing().createdAt
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && canWriteDatasetSource(workspaceId, sourceId);
         allow delete: if isValidId(workspaceId) && isValidId(sourceId) && isValidId(recordId)
           && isWorkspaceAdmin(workspaceId);
       }
@@ -1080,15 +1116,17 @@ service cloud.firestore {
         allow create: if isValidId(workspaceId)
           && isValidId(sourceId)
           && isValidId(recordId)
-          && isWorkspaceAdmin(workspaceId)
           && isValidAdminDatasetRecord(incoming(), sourceId, recordId)
-          && incoming().createdAt == request.time;
+          && incoming().createdAt == request.time
+          && isWorkspaceAdmin(workspaceId)
+          && (sourceId in ['ecommerce', 'cloud_ops', 'user_growth'] || exists(dataSourcePath(workspaceId, sourceId)));
         allow update: if isValidId(workspaceId)
           && isValidId(sourceId)
           && isValidId(recordId)
-          && isWorkspaceAdmin(workspaceId)
           && isValidAdminDatasetRecord(incoming(), sourceId, recordId)
-          && incoming().createdAt == existing().createdAt;
+          && incoming().createdAt == existing().createdAt
+          && isWorkspaceAdmin(workspaceId)
+          && (sourceId in ['ecommerce', 'cloud_ops', 'user_growth'] || exists(dataSourcePath(workspaceId, sourceId)));
         allow delete: if isValidId(workspaceId) && isValidId(sourceId) && isValidId(recordId)
           && isWorkspaceAdmin(workspaceId);
       }

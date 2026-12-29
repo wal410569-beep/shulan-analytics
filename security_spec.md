@@ -19,12 +19,24 @@ All active business records are strictly scoped under `/workspaces/{workspaceId}
    - Once `/workspaces/{workspaceId}/alerts/{alertId}` reaches `status == 'resolved'`, non-admin members **cannot** reopen or modify `status`, `severity`, trigger metadata, or handler fields. Only delivery audit summaries (`deliveryStatus`, `deliveryAttempts`, `lastDeliveryError`, `lastDeliveryAt`), `aiDiagnosis`, and `updatedAt` may be appended while keeping `status == 'resolved'`. Platform admins (`/admins/{uid}`) retain an explicit correction override.
 6. **Temporal & Structural Integrity**:
    - All `createdAt` / `updatedAt` timestamps must match `request.time`.
-   - Arrays (`widgets`, `sampleFields`, `maskedFields`) are bounded to `<= 20` items; `aiDiagnosis` sub-arrays are bounded to `<= 4` items each.
+   - Arrays (`widgets`, `sampleFields`, `maskedFields`) are bounded to `<= 20` items and validated across all 20 positions (`isStrOrOob` / `isWidgetOrOob` unrolled helpers); `aiDiagnosis` sub-arrays are bounded to `<= 4` items each.
+   - Dataset tier writes (`datasets/{sourceId}/public` and `analyst`) verify `canWriteDatasetSource(workspaceId, sourceId)`: built-in IDs (`ecommerce`, `cloud_ops`, `user_growth`), workspace admin, or existing source owner.
    - All document IDs match `^[a-zA-Z0-9_\-]+$` with max length `128`.
-7. **Shadow Field Prevention & Immutable Logs**:
+7. **Shadow Field Prevention, Immutable Logs & Trust Boundaries**:
    - Every `create` enforces both `hasAll(...)` and `hasOnly(...)`.
    - Every `update` validates the full entity via `isValid[Entity](incoming())` and restricts mutated keys with `diff(existing()).affectedKeys().hasOnly(...)`.
    - `deliveries` and `auditLogs` are append-only (`allow update: if false; allow delete: if false;`).
+   - **Audit Log Trust Boundary (P1-07)**: Because Starter Tier hosted backends do not have IAM Firestore write permissions, `auditLogs` are written from authenticated client sessions and enforced by Firestore rules as append-only records tied to `actorUid == request.auth.uid`. They provide tamper-evident operation history rather than server-attested forensic auditing.
+
+## 1.5 Server-Side Outbound & Secret-Bearing Endpoint Gates (`server.ts` & `src/lib/netGuard.ts`)
+
+Because Google-hosted AI Studio Starter Tier projects only permit zero-IAM `verifyIdToken()` on the server (no `firebase-admin` Firestore role lookups), all endpoints that inject server-side environment secrets, open outbound DB connections, or send/sign real external webhooks are strictly gated to `ADMIN_EMAIL_WHITELIST` (`session.isEnvWhitelistedAdmin === true`, returning `403` otherwise):
+
+- **`/api/sources/proxy` (P0-01 / P1-03 / P1-04)**: Rejects any `authHeaderType !== 'none'` or `hasSecretRef` unless `session.isEnvWhitelistedAdmin`. Enforces `MAX_CONCURRENT_PROXY_REQUESTS = 10` (`429` when saturated), single-deadline timeout (`6000 ms`), and streaming `maxBytes = 512 KB` abort without buffering full bodies.
+- **`/api/sources/db/health` & `/api/sources/db/preview` (P0-02)**: Requires `session.isEnvWhitelistedAdmin` immediately after token verification (`403` otherwise).
+- **`/api/alerts/deliver` (P1-05)**: Allows signed-in users to run `simulate: true` (`mode === 'simulation'`), while real outbound HTTP delivery and HMAC signing strictly require `session.isEnvWhitelistedAdmin`. Dedupe cache is single-process in-memory.
+- **SSRF & DNS Rebinding Guard (`src/lib/netGuard.ts`, P1-02)**: Uses `ipaddr.js` to normalize dotted, compressed, hex-expanded, and IPv4-mapped IPv6 addresses and blocks every non-`unicast` range. `pinnedHttpRequest()` connects directly to the pre-validated IP with a custom `lookup` callback (preserving `Host` and TLS `servername`/SNI) to eliminate DNS rebinding TOCTOU.
+- **Alert Evaluation Positioning (P1-06 / P1-12)**: Alert evaluation runs inside the active browser tab (frontend real-time workbench). Closing the tab pauses evaluation; background server-side scheduling is intentionally out of scope.
 
 ## 2. Adversarial "Dirty Dozen" Scenarios
 
@@ -64,8 +76,8 @@ Enterprise free-tier daily caps (reset midnight Pacific): **50k read units**, **
 
 - **Verified automatically**:
   - `npx eslint firestore.rules` (static security rules lint via `@firebase/eslint-plugin-security-rules`): wired into CI and passing with 0 errors.
-  - `npm test` (`scripts/test-core.ts`): verifies rules contract sync (immutable logs, locked legacy paths, terminal state locking, `aiDiagnosis` & DB connector fields).
+  - `npm test` (`scripts/test-core.ts`): verifies statistical accuracy, RFC-4180 CSV parsing, SSRF IPv6/IPv4-mapped blocking, admin whitelist gates, rules contract sync (`isStrOrOob`, `isWidgetOrOob`, `canWriteDatasetSource`, immutable logs, locked legacy paths, terminal state locking, `aiDiagnosis` & DB connector fields).
 - **Recommended before broad public production launch**:
+  - Rotate any previously configured shared environment secrets (`INGEST_SECRET_*`, `DB_SECRET_*`, `ALERT_WEBHOOK_*`, `WEBHOOK_SECRET_*`).
   - Run the 12 adversarial scenarios above against the local **Firebase Firestore Emulator** (`@firebase/rules-unit-testing`) and record pass/fail evidence.
   - Confirm `ADMIN_EMAIL_WHITELIST` and `/admins/{uid}` grants contain only trusted operator accounts.
-  - Spot-check `isValidOptionalStringArray` / `isValidWidgetArray` (Firestore rules validate element `[0]` because loops are unsupported; keep client-side sanitization in place).

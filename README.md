@@ -73,26 +73,20 @@ Browser (React 19 + Vite + Recharts + Tailwind v4)
 
 ---
 
-## 安全与管理员授予 | Security & Admin Setup
+## 安全、权限与边界说明 | Security & Boundaries
 
 仓库**不包含**任何硬编码个人管理员邮箱或私钥。部署到自有环境后，可通过以下两种方式之一授予平台管理员权限：
 
 1. 在服务端环境变量中设置 `ADMIN_EMAIL_WHITELIST="owner@your-domain.com"`（已验证 Google 邮箱登录后由服务端令牌校验生效）。
 2. 在 Firestore 控制台创建 `/admins/{uid}` 文档，使 `firestore.rules` 中的 `isAdmin()` 校验通过。
 
-> **重要提醒**：`firestore.rules` 已补充已解决告警终态锁定并通过静态检查，读写配额评估与 12 项对抗测试场景见 [security_spec.md](./security_spec.md)。在大规模公网使用前，仍建议结合自身合规要求人工复核并执行 Firestore 模拟器回归测试。
-
----
-
-## 实测验证摘要 | Verification Snapshot
-
-| 检查项 / Check | 结果 / Result |
-| --- | --- |
-| 核心单测 (`npm test`) | 26 项全部通过，0 失败（覆盖统计口径、SQL 只读沙箱、CSV 注入防护、规则契约等） |
-| 5,000 条样本整理+统计+归因 | `51.3 ms`（SLA `<= 250 ms`） |
-| 20 规则 × 1,000 点预警评估 | `110.8 ms`（SLA `<= 150 ms`） |
-| 并发健康探针（20 并发） | P95 `58.5 ms`（SLA `<= 250 ms`），0 错误 |
-| 安全规则静态检查 | `npx eslint firestore.rules` 零错误（已接入 CI） |
+- **密钥接口门禁**：REST 代理密钥注入（`/api/sources/proxy`）、外部 PostgreSQL / MySQL 只读健康检查与预览（`/api/sources/db/*`）以及真实外部 Webhook 投递/HMAC 签名（`/api/alerts/deliver`）均**仅限服务端 `ADMIN_EMAIL_WHITELIST` 管理员调用**，其余请求返回 `403`。
+- **SSRF 防护与资源限制**：外部请求统一经 `src/lib/netGuard.ts` 通过 `ipaddr.js` 校验非单播网段（含各类 IPv4-mapped IPv6），使用固定解析 IP 的 `pinnedHttpRequest` 消除 DNS 重绑定 TOCTOU，并施加单总超时、并发上限（10）与 512 KB 流式字节截断。
+- **产品定位边界**：
+  - 异常预警评估定位为**前端实时工作台**，关闭浏览器标签页后停止评估；Webhook 去重缓存仅在单进程内存中生效。
+  - 登录态服务端导出单次最多包含 `200` 条记录（前端弹窗已给出显著提示）。
+  - 审计日志（`auditLogs`）为客户端追加写入的不可修改操作留痕，不等同于服务端强可信取证审计。
+- **合规建议**：详细规则契约、Starter Tier IAM 约束与 12 项对抗测试场景见 [security_spec.md](./security_spec.md)。在大规模公网使用前，建议轮换共享环境变量密钥并在本地 Firestore Emulator 中执行越权回归测试。
 
 ---
 
@@ -102,6 +96,7 @@ Browser (React 19 + Vite + Recharts + Tailwind v4)
   - 高频采样步预测口径修复、探索器 `>10x` 自动双 Y 轴、实时推流关闭重绘动画与后台休眠、告警触发快照与抽屉闭环处置、未登录默认观察者与演练菜单收纳、移除硬编码个人邮箱、双语 README / MIT / CI。
   - 移动端 KPI 副文案换行防截断、跨天时间戳统一 `MM-DD HH:mm:ss` 与本地 `UTC±X` 时区标注、告警列表关键词搜索与分页、弱拟合 `R² < 0.3` 警示条、轻量键盘可访问性聚焦环与弹窗 `Esc` 关闭。
   - 告警「已解决」终态数据库规则锁定、数据集三分表按时间戳倒序截取最新记录、全屏与弹窗 `Esc` 层级隔离、总览核心指标行缓存、长驻看板温和更新提示（`registerType: 'prompt'`）、CI 集成规则静态检查与工作流环境变量安全传参。
+  - **三批代码安全与缺陷治理**：`ADMIN_EMAIL_WHITELIST` 密钥接口隔离、`netGuard.ts`（`ipaddr.js` + DNS 固定连接 + 流式截断 + 并发限流）、Firestore 全位置数组校验与数据源归属校验、RFC-4180 CSV 解析（引号换行/保留空值/解析真实时间戳）、K-Means++ 跳过缺失行、新维度告警拒绝全局回退、`bench.ts` 区分 `PASS`/`SKIP`。
 - **后续可选**：深色模式主题切换、Firestore 本地模拟器自动化越权测试套件。
 
 ---

@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
-import dns from 'node:dns/promises';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -27,6 +26,11 @@ import {
   formatDateTime,
   getLocalTimezoneLabel,
 } from './src/lib/format.ts';
+import {
+  assertSafeExternalUrl,
+  pinnedHttpRequest,
+  resolveSafeExternalHost,
+} from './src/lib/netGuard.ts';
 import type { DbHealthCheckResult, DbPreviewResult, DbSslMode } from './src/types.ts';
 
 type RawBodyRequest = Request & { rawBody?: Buffer };
@@ -404,97 +408,9 @@ function getAdminWhitelist(): Set<string> {
   );
 }
 
-function isIpBlocked(ip: string): boolean {
-  if (net.isIPv4(ip)) {
-    const parts = ip.split('.').map(Number);
-    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a >= 224) return true;
-    return false;
-  }
-  if (net.isIPv6(ip)) {
-    const lower = ip.toLowerCase();
-    if (lower === '::1' || lower === '::') return true;
-    if (lower.startsWith('fc') || lower.startsWith('fd')) return true;
-    if (lower.startsWith('fe80:')) return true;
-    if (lower.startsWith('::ffff:')) {
-      return isIpBlocked(lower.slice(7));
-    }
-    return false;
-  }
-  return true;
-}
-
-async function assertSafeExternalUrl(rawUrl: string): Promise<URL> {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    throw new Error('无效的目标 URL');
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('仅支持 http 或 https 协议');
-  }
-  const hostname = parsed.hostname.toLowerCase();
-  if (
-    hostname === 'localhost' ||
-    hostname.endsWith('.localhost') ||
-    hostname.endsWith('.local') ||
-    hostname === 'metadata.google.internal'
-  ) {
-    throw new Error('禁止访问内网或本地地址');
-  }
-  if (net.isIP(hostname)) {
-    if (isIpBlocked(hostname)) {
-      throw new Error('禁止访问受限 IP 网段');
-    }
-    return parsed;
-  }
-  const records = await dns.lookup(hostname, { all: true });
-  if (records.length === 0) {
-    throw new Error('无法解析目标域名');
-  }
-  for (const rec of records) {
-    if (isIpBlocked(rec.address)) {
-      throw new Error('目标域名解析至受限内网地址，已拦截');
-    }
-  }
-  return parsed;
-}
-
 async function resolveSafeDbTarget(rawHost: string): Promise<{ resolvedIp: string; servername: string }> {
-  const cleaned = rawHost.trim().replace(/^\[|\]$/g, '');
-  const lower = cleaned.toLowerCase();
-  if (
-    !cleaned ||
-    lower === 'localhost' ||
-    lower.endsWith('.localhost') ||
-    lower.endsWith('.local') ||
-    lower === 'metadata.google.internal'
-  ) {
-    throw new Error('禁止直连本机回环或受限内网地址');
-  }
-  if (net.isIP(cleaned)) {
-    if (isIpBlocked(cleaned)) {
-      throw new Error('禁止直连受限 IP 网段（回环、私有或元数据地址）');
-    }
-    return { resolvedIp: cleaned, servername: cleaned };
-  }
-  const records = await dns.lookup(cleaned, { all: true });
-  if (records.length === 0) {
-    throw new Error('无法解析数据库主机域名');
-  }
-  for (const rec of records) {
-    if (isIpBlocked(rec.address)) {
-      throw new Error('数据库域名解析至受限内网地址，已拦截');
-    }
-  }
-  return { resolvedIp: records[0].address, servername: cleaned };
+  const target = await resolveSafeExternalHost(rawHost);
+  return { resolvedIp: target.resolvedIp, servername: target.servername };
 }
 
 function resolveDbCaPem(caRef?: string): { caPem?: string; error?: string } {
@@ -1068,6 +984,10 @@ async function createApp(): Promise<express.Express> {
     res.send(mdLines.join('\n'));
   });
 
+  let activeProxyRequests = 0;
+  const MAX_CONCURRENT_PROXY_REQUESTS = 10;
+  const MAX_PROXY_BODY_BYTES = 512 * 1024;
+
   app.post('/api/sources/proxy', apiRateLimiter, async (req: Request, res: Response) => {
     const session = await verifyRequestAuth(req);
     if (!session) {
@@ -1084,13 +1004,27 @@ async function createApp(): Promise<express.Express> {
         ? req.body.authHeaderType
         : 'none';
     const rawSecretRef = req.body?.secretRef;
+    const hasSecretRef = typeof rawSecretRef === 'string' && rawSecretRef.trim().length > 0;
     const rawCursor = typeof req.body?.cursor === 'string' ? req.body.cursor.trim().slice(0, 160) : '';
+
+    // P0-01: Only server env-whitelisted admins may inject shared INGEST_SECRET_* credentials.
+    if ((authHeaderType !== 'none' || hasSecretRef) && !session.isEnvWhitelistedAdmin) {
+      res.status(403).json({
+        error: '仅服务端管理员白名单账号可使用外部数据源密钥注入代理',
+      });
+      return;
+    }
+
+    if (activeProxyRequests >= MAX_CONCURRENT_PROXY_REQUESTS) {
+      res.status(429).json({ error: '当前代理并发请求已达上限，请稍后重试' });
+      return;
+    }
 
     const outboundHeaders: Record<string, string> = {
       Accept: 'application/json, text/csv, text/plain',
     };
     let secretInjected = false;
-    if (authHeaderType !== 'none' && typeof rawSecretRef === 'string' && rawSecretRef.trim().length > 0) {
+    if (authHeaderType !== 'none' && hasSecretRef) {
       const resolved = resolveRestrictedSecret('INGEST_SECRET_', rawSecretRef);
       if (!resolved.validRef || !resolved.envName) {
         res.status(400).json({ error: 'secretRef 仅允许 2-40 位大写字母、数字或下划线' });
@@ -1110,30 +1044,33 @@ async function createApp(): Promise<express.Express> {
       secretInjected = true;
     }
 
+    activeProxyRequests += 1;
     try {
-      const safeUrl = await assertSafeExternalUrl(rawUrl);
+      const target = await assertSafeExternalUrl(rawUrl);
       if (rawCursor) {
-        safeUrl.searchParams.set('cursor', rawCursor);
+        target.url.searchParams.set('cursor', rawCursor);
       }
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
-      const response = await fetch(safeUrl.toString(), {
+      const response = await pinnedHttpRequest({
+        target,
         method: 'GET',
-        redirect: 'manual',
-        signal: controller.signal,
         headers: outboundHeaders,
+        timeoutMs: 6000,
+        maxBytes: MAX_PROXY_BODY_BYTES,
+        allowTruncate: false,
       });
-      clearTimeout(timeout);
       if (response.status >= 300 && response.status < 400) {
         res.status(400).json({ error: '安全策略禁止跟随外部重定向' });
         return;
       }
-      if (!response.ok) {
+      if (response.status < 200 || response.status >= 300) {
         res.status(502).json({ error: `目标接口返回状态 ${response.status}` });
         return;
       }
-      const text = (await response.text()).slice(0, 512 * 1024);
-      const contentType = response.headers.get('content-type') || 'text/plain';
+      const text = response.bodyText;
+      const contentTypeHeader = response.headers['content-type'];
+      const contentType = Array.isArray(contentTypeHeader)
+        ? contentTypeHeader[0] || 'text/plain'
+        : contentTypeHeader || 'text/plain';
       let nextCursor = '';
       if (contentType.includes('json')) {
         try {
@@ -1157,6 +1094,8 @@ async function createApp(): Promise<express.Express> {
       res.status(400).json({
         error: err instanceof Error ? err.message : '代理请求失败',
       });
+    } finally {
+      activeProxyRequests = Math.max(0, activeProxyRequests - 1);
     }
   });
 
@@ -1164,6 +1103,11 @@ async function createApp(): Promise<express.Express> {
     const session = await verifyRequestAuth(req);
     if (!session) {
       res.status(401).json({ error: '请先登录后再执行数据库连接健康检查' });
+      return;
+    }
+    // P0-02: Only server env-whitelisted admins may use shared DB_SECRET_* credentials.
+    if (!session.isEnvWhitelistedAdmin) {
+      res.status(403).json({ error: '仅服务端管理员白名单账号可执行外部数据库直连健康检查' });
       return;
     }
 
@@ -1443,6 +1387,11 @@ async function createApp(): Promise<express.Express> {
     const session = await verifyRequestAuth(req);
     if (!session) {
       res.status(401).json({ error: '请先登录后再执行数据库只读抽样预览' });
+      return;
+    }
+    // P0-02: Only server env-whitelisted admins may use shared DB_SECRET_* credentials.
+    if (!session.isEnvWhitelistedAdmin) {
+      res.status(403).json({ error: '仅服务端管理员白名单账号可执行外部数据库只读抽样预览' });
       return;
     }
 
@@ -1790,6 +1739,19 @@ async function createApp(): Promise<express.Express> {
       return;
     }
 
+    // P1-05: Real outbound webhook delivery and HMAC signing require env-whitelisted admin.
+    if (!session.isEnvWhitelistedAdmin) {
+      res.status(403).json({
+        ok: false,
+        deliveryId,
+        attempts: 0,
+        durationMs: Date.now() - startMs,
+        targetHost: 'restricted',
+        errorMessage: '仅服务端管理员白名单账号可执行真实外部告警投递与密钥签名',
+      });
+      return;
+    }
+
     const rawUrl = typeof body?.webhookUrl === 'string' ? body.webhookUrl.trim() : '';
     if (!rawUrl || rawUrl.length > 500) {
       res.status(400).json({
@@ -1803,9 +1765,9 @@ async function createApp(): Promise<express.Express> {
       return;
     }
 
-    let safeUrl: URL;
+    let safeTarget: Awaited<ReturnType<typeof assertSafeExternalUrl>>;
     try {
-      safeUrl = await assertSafeExternalUrl(rawUrl);
+      safeTarget = await assertSafeExternalUrl(rawUrl);
     } catch (err) {
       res.status(400).json({
         ok: false,
@@ -1818,7 +1780,7 @@ async function createApp(): Promise<express.Express> {
       return;
     }
 
-    const targetHost = safeUrl.hostname.slice(0, 120);
+    const targetHost = safeTarget.hostname.slice(0, 120);
     const rawSecretRef = body?.webhookSecretRef;
     let signingSecret: string | null = null;
     if (typeof rawSecretRef === 'string' && rawSecretRef.trim().length > 0) {
@@ -1875,23 +1837,22 @@ async function createApp(): Promise<express.Express> {
     let lastHttpStatus = 0;
     let lastError = '';
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4500);
       try {
-        const resp = await fetch(safeUrl.toString(), {
+        const resp = await pinnedHttpRequest({
+          target: safeTarget,
           method: 'POST',
-          redirect: 'manual',
-          signal: controller.signal,
           headers,
           body: outboundPayload,
+          timeoutMs: 4500,
+          maxBytes: 64 * 1024,
+          allowTruncate: true,
         });
-        clearTimeout(timeout);
         lastHttpStatus = resp.status;
         if (resp.status >= 300 && resp.status < 400) {
           lastError = '安全策略禁止跟随外部重定向';
           break;
         }
-        if (resp.ok) {
+        if (resp.status >= 200 && resp.status < 300) {
           res.json({
             ok: true,
             deliveryId,
@@ -1907,7 +1868,6 @@ async function createApp(): Promise<express.Express> {
           break;
         }
       } catch (err) {
-        clearTimeout(timeout);
         lastError = err instanceof Error ? err.message : '网络请求超时或失败';
       }
       if (attempt < MAX_ATTEMPTS) {
