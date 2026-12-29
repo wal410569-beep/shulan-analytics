@@ -11,8 +11,8 @@
     "dist:portable": "electron-builder --win portable"
   },
   "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.shulan.analytics",
@@ -32,11 +32,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -53,5 +57,11 @@
     "portable": {
       "artifactName": "ShuLanAnalytics-Portable-${version}-${arch}.${ext}"
     }
+  },
+  "overrides": {
+    "@electron/universal": "3.0.6",
+    "tar": "^8.2.3",
+    "minimatch": "^11.0.30",
+    "semver": "^7.8.6"
   }
 }
