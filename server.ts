@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import rateLimit from 'express-rate-limit';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 import mysql from 'mysql2/promise';
@@ -752,6 +753,14 @@ function computeSummary(values: unknown[]) {
 async function createApp(): Promise<express.Express> {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  const apiRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 300,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: '请求过于频繁，请稍后再试' },
+  });
   app.use(
     express.json({
       limit: '512kb',
@@ -814,7 +823,7 @@ async function createApp(): Promise<express.Express> {
     });
   });
 
-  app.get('/api/ops/metrics', async (req: Request, res: Response) => {
+  app.get('/api/ops/metrics', apiRateLimiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store, max-age=0');
     const session = await verifyRequestAuth(req);
     if (!session) {
@@ -854,7 +863,7 @@ async function createApp(): Promise<express.Express> {
     });
   });
 
-  app.get('/api/auth/session', async (req: Request, res: Response) => {
+  app.get('/api/auth/session', apiRateLimiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store, max-age=0');
     const token = extractBearerToken(req);
     if (!token) {
@@ -877,7 +886,7 @@ async function createApp(): Promise<express.Express> {
     });
   });
 
-  app.post('/api/data/filter', async (req: Request, res: Response) => {
+  app.post('/api/data/filter', apiRateLimiter, async (req: Request, res: Response) => {
     const session = await verifyRequestAuth(req);
     if (!session) {
       res.status(401).json({ error: '请先登录后再调用服务端数据过滤接口' });
@@ -911,7 +920,7 @@ async function createApp(): Promise<express.Express> {
     });
   });
 
-  app.post('/api/data/export', async (req: Request, res: Response) => {
+  app.post('/api/data/export', apiRateLimiter, async (req: Request, res: Response) => {
     const session = await verifyRequestAuth(req);
     if (!session) {
       res.status(401).json({ error: '请先登录后再执行受控导出' });
@@ -1054,7 +1063,7 @@ async function createApp(): Promise<express.Express> {
     res.send(mdLines.join('\n'));
   });
 
-  app.post('/api/sources/proxy', async (req: Request, res: Response) => {
+  app.post('/api/sources/proxy', apiRateLimiter, async (req: Request, res: Response) => {
     const session = await verifyRequestAuth(req);
     if (!session) {
       res.status(401).json({ error: '请先登录后再通过服务端代理拉取外部数据源' });
@@ -1146,7 +1155,7 @@ async function createApp(): Promise<express.Express> {
     }
   });
 
-  app.post('/api/sources/db/health', async (req: Request, res: Response) => {
+  app.post('/api/sources/db/health', apiRateLimiter, async (req: Request, res: Response) => {
     const session = await verifyRequestAuth(req);
     if (!session) {
       res.status(401).json({ error: '请先登录后再执行数据库连接健康检查' });
@@ -1425,7 +1434,7 @@ async function createApp(): Promise<express.Express> {
     }
   });
 
-  app.post('/api/sources/db/preview', async (req: Request, res: Response) => {
+  app.post('/api/sources/db/preview', apiRateLimiter, async (req: Request, res: Response) => {
     const session = await verifyRequestAuth(req);
     if (!session) {
       res.status(401).json({ error: '请先登录后再执行数据库只读抽样预览' });
@@ -1576,7 +1585,7 @@ async function createApp(): Promise<express.Express> {
     }
   });
 
-  app.post('/api/ingest/webhook/:sourceId', (req: Request, res: Response) => {
+  app.post('/api/ingest/webhook/:sourceId', apiRateLimiter, (req: Request, res: Response) => {
     const sourceId = typeof req.params.sourceId === 'string' ? req.params.sourceId : '';
     if (!SOURCE_ID_PATTERN.test(sourceId)) {
       res.status(400).json({ error: '无效的 Webhook sourceId', reasonCode: 'INVALID_SCHEMA' });
@@ -1624,7 +1633,7 @@ async function createApp(): Promise<express.Express> {
     });
   });
 
-  app.post('/api/ingest/webhook-test', async (req: Request, res: Response) => {
+  app.post('/api/ingest/webhook-test', apiRateLimiter, async (req: Request, res: Response) => {
     const session = await verifyRequestAuth(req);
     if (!session) {
       res.status(401).json({ error: '请先登录后再发起 Webhook 安全演练测试' });
@@ -1724,7 +1733,7 @@ async function createApp(): Promise<express.Express> {
     });
   });
 
-  app.post('/api/alerts/deliver', async (req: Request, res: Response) => {
+  app.post('/api/alerts/deliver', apiRateLimiter, async (req: Request, res: Response) => {
     const session = await verifyRequestAuth(req);
     if (!session) {
       res.status(401).json({ error: '请先登录后再发送或重试告警通知' });
@@ -1991,7 +2000,7 @@ async function createApp(): Promise<express.Express> {
     return Buffer.concat([...localParts, centralDir, eocd]);
   }
 
-  app.get('/api/download/desktop-kit', (_req: Request, res: Response) => {
+  app.get('/api/download/desktop-kit', apiRateLimiter, (_req: Request, res: Response) => {
     const rootDir = process.cwd();
     const kitFiles: Array<{ rel: string; zipName: string }> = [
       { rel: 'electron/package.json', zipName: 'package.json' },
@@ -2027,7 +2036,7 @@ async function createApp(): Promise<express.Express> {
     res.send(zipBuf);
   });
 
-  app.get('/api/download/android-kit', (_req: Request, res: Response) => {
+  app.get('/api/download/android-kit', apiRateLimiter, (_req: Request, res: Response) => {
     const rootDir = process.cwd();
     const kitFiles: Array<{ rel: string; zipName: string }> = [
       { rel: 'android-kit/package.json', zipName: 'package.json' },
@@ -2101,7 +2110,7 @@ async function createApp(): Promise<express.Express> {
     return { status: 502, message: '智能诊断服务暂时不可用，请稍后重试。' };
   }
 
-  app.post('/api/alerts/diagnose', async (req: Request, res: Response) => {
+  app.post('/api/alerts/diagnose', apiRateLimiter, async (req: Request, res: Response) => {
     const session = await verifyRequestAuth(req);
     if (!session) {
       res.status(401).json({ error: '请先登录后再发起智能根因诊断' });
@@ -2351,7 +2360,7 @@ async function createApp(): Promise<express.Express> {
     app.get('/assets/*', (_req: Request, res: Response) => {
       res.status(404).type('text/plain').send('Asset not found');
     });
-    app.get('*', (_req: Request, res: Response) => {
+    app.get('*', apiRateLimiter, (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
