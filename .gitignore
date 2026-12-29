@@ -1,0 +1,15 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+*.jks
+*.keystore
+android-kit/keystore.properties
+android-kit/release.keystore
+android-kit/android/
+android-kit/dist/
+android-kit/node_modules/

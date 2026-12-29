@@ -1,0 +1,894 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "PII-isolated user account profile containing default workspace link without self-writable privilege fields.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "analyst", "viewer"]
+        },
+        "canExport": {
+          "type": "boolean"
+        },
+        "defaultWorkspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "email", "displayName", "department", "role", "canExport", "createdAt", "updatedAt"]
+    },
+    "WorkspaceRef": {
+      "title": "WorkspaceRef",
+      "description": "User-private index pointing to workspaces this user has access to.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin", "analyst", "viewer"]
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "name", "role", "joinedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted platform admin role registry keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "grantedBy", "createdAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Isolated tenant workspace encapsulating members, data sources, dashboards, rules, policies, and tiered datasets.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "description", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Master Gate membership document storing true workspace-scoped role and export grant.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin", "analyst", "viewer"]
+        },
+        "canExport": {
+          "type": "boolean"
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "email", "displayName", "department", "role", "canExport", "grantedBy", "createdAt", "updatedAt"]
+    },
+    "Dashboard": {
+      "title": "Dashboard",
+      "description": "Custom analytics dashboard with bounded widget configuration list.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["private", "team"]
+        },
+        "widgets": {
+          "type": "array",
+          "description": "Up to 20 chart widget configuration objects."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "description", "visibility", "widgets", "createdAt", "updatedAt"]
+    },
+    "DataSource": {
+      "title": "DataSource",
+      "description": "Multi-data-source connector metadata without raw credentials.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": ["stream", "csv", "rest", "webhook", "postgres", "mysql"]
+        },
+        "endpoint": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "accessLevel": {
+          "type": "string",
+          "enum": ["public", "analyst", "admin"]
+        },
+        "refreshSeconds": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused", "error"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "sampleFields": {
+          "type": "array",
+          "description": "Up to 20 detected field names."
+        },
+        "secretRef": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_]{0,40}$",
+          "description": "Server-side env var key suffix only (INGEST_SECRET_*, WEBHOOK_SECRET_*, or DB_SECRET_*). Never stores raw secrets."
+        },
+        "authHeaderType": {
+          "type": "string",
+          "enum": ["none", "bearer", "apiKey"]
+        },
+        "retentionDays": {
+          "type": "number",
+          "enum": [7, 30, 90]
+        },
+        "dbHost": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253
+        },
+        "dbPort": {
+          "type": "integer"
+        },
+        "dbName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "dbUser": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "dbSslMode": {
+          "type": "string",
+          "enum": ["verify-full", "verify-ca"]
+        },
+        "dbCaRef": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_]{0,40}$",
+          "description": "Server-side env var key suffix for custom PEM CA certificate (DB_CA_*)."
+        },
+        "dbQueryTemplate": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "dbTimeoutMs": {
+          "type": "number"
+        },
+        "dbMaxRows": {
+          "type": "number"
+        },
+        "dbReadOnlyEnforced": {
+          "type": "boolean"
+        },
+        "lastHealthStatus": {
+          "type": "string",
+          "enum": ["healthy", "degraded", "error", "untested"]
+        },
+        "lastHealthCheckedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastHealthLatencyMs": {
+          "type": "number"
+        },
+        "lastHealthMessage": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "type", "endpoint", "accessLevel", "refreshSeconds", "status", "description", "sampleFields", "createdAt", "updatedAt"]
+    },
+    "AlertRule": {
+      "title": "AlertRule",
+      "description": "Anomaly detection rule using static threshold or Z-score.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "sourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "metric": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["threshold", "zscore"]
+        },
+        "operator": {
+          "type": "string",
+          "enum": ["gt", "lt"]
+        },
+        "threshold": {
+          "type": "number"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "warning", "info"]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "notifyWebhook": {
+          "type": "boolean"
+        },
+        "minSamples": {
+          "type": "number"
+        },
+        "consecutiveRequired": {
+          "type": "number"
+        },
+        "cooldownSeconds": {
+          "type": "number"
+        },
+        "dimensionKey": {
+          "type": "string",
+          "enum": ["none", "region", "category"]
+        },
+        "escalateAfterCount": {
+          "type": "number"
+        },
+        "autoResolve": {
+          "type": "boolean"
+        },
+        "recoveryStreak": {
+          "type": "number"
+        },
+        "webhookUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "webhookSecretRef": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_]{0,40}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "sourceId", "metric", "mode", "operator", "threshold", "severity", "enabled", "notifyWebhook", "createdAt", "updatedAt"]
+    },
+    "AlertEvent": {
+      "title": "AlertEvent",
+      "description": "Triggered anomaly notification record with merge, escalation, auto-resolve, handler audit, and delivery summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ruleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ruleName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "sourceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]{0,128}$"
+        },
+        "sourceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "metric": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "actualValue": {
+          "type": "number"
+        },
+        "thresholdValue": {
+          "type": "number"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "warning", "info"]
+        },
+        "originalSeverity": {
+          "type": "string",
+          "enum": ["critical", "warning", "info"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "acknowledged", "resolved"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "dimensionKey": {
+          "type": "string",
+          "enum": ["none", "region", "category"]
+        },
+        "dimensionValue": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dedupeKey": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "incidentType": {
+          "type": "string",
+          "enum": ["single", "sustained"]
+        },
+        "occurrenceCount": {
+          "type": "number"
+        },
+        "firstTriggeredAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastTriggeredAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "escalated": {
+          "type": "boolean"
+        },
+        "handledBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "handledByName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "handledAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "resolvedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "autoResolved": {
+          "type": "boolean"
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["skipped", "pending", "sent", "failed"]
+        },
+        "deliveryAttempts": {
+          "type": "number"
+        },
+        "lastDeliveryError": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "lastDeliveryAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "aiDiagnosis": {
+          "type": "object",
+          "description": "Compact persisted AI-assisted root-cause diagnosis summary with strictly bounded fields and array lengths.",
+          "properties": {
+            "summary": { "type": "string", "minLength": 1, "maxLength": 360 },
+            "volatilityInsight": { "type": "string", "minLength": 1, "maxLength": 320 },
+            "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+            "confidenceReason": { "type": "string", "minLength": 1, "maxLength": 220 },
+            "keyDimensions": {
+              "type": "array",
+              "maxItems": 4,
+              "description": "Up to 4 ranked dimension driver entries (dimensionType, dimensionValue, direction, impactSummary)."
+            },
+            "correlatedDrivers": {
+              "type": "array",
+              "maxItems": 4,
+              "description": "Up to 4 correlated metric hypothesis entries (metricKey, metricLabel, direction, hypothesis)."
+            },
+            "actionItems": {
+              "type": "array",
+              "maxItems": 4,
+              "description": "Up to 4 prioritized investigation/remediation checklist items (priority, title, detail)."
+            },
+            "sampleCount": { "type": "number" },
+            "generatedAt": { "type": "string", "maxLength": 64 },
+            "generatedBy": { "type": "string", "maxLength": 128 },
+            "generatedByName": { "type": "string", "maxLength": 80 }
+          },
+          "required": [
+            "summary",
+            "volatilityInsight",
+            "confidence",
+            "confidenceReason",
+            "keyDimensions",
+            "correlatedDrivers",
+            "actionItems",
+            "sampleCount",
+            "generatedAt",
+            "generatedBy",
+            "generatedByName"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "ruleId", "ruleName", "sourceName", "metric", "actualValue", "thresholdValue", "severity", "status", "message", "createdAt", "updatedAt"]
+    },
+    "AlertDelivery": {
+      "title": "AlertDelivery",
+      "description": "Immutable outbound webhook notification delivery attempt log for an alert event.",
+      "type": "object",
+      "properties": {
+        "deliveryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "alertId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attempt": { "type": "number" },
+        "status": { "type": "string", "enum": ["sent", "failed"] },
+        "httpStatus": { "type": "number" },
+        "durationMs": { "type": "number" },
+        "targetHost": { "type": "string", "maxLength": 120 },
+        "errorMessage": { "type": "string", "maxLength": 300 },
+        "mode": { "type": "string", "enum": ["auto", "manual_retry", "simulation"] },
+        "triggeredBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deliveryId", "alertId", "attempt", "status", "durationMs", "targetHost", "mode", "triggeredBy", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable workspace operation audit trail capturing login, permission, data source, export, alert, and lifecycle actions.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": {
+          "type": "string",
+          "enum": [
+            "auth.login",
+            "auth.logout",
+            "permission.update",
+            "source.create",
+            "source.update",
+            "source.delete",
+            "data.export",
+            "alert.rule_change",
+            "alert.handle",
+            "alert.deliver_retry",
+            "lifecycle.cleanup",
+            "lifecycle.backup"
+          ]
+        },
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "actorRole": { "type": "string", "maxLength": 32 },
+        "targetType": { "type": "string", "maxLength": 40 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetLabel": { "type": "string", "maxLength": 120 },
+        "outcome": { "type": "string", "enum": ["success", "denied", "failed"] },
+        "summary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "action", "actorUid", "actorEmail", "actorRole", "targetType", "targetId", "targetLabel", "outcome", "summary", "createdAt"]
+    },
+    "RolePolicy": {
+      "title": "RolePolicy",
+      "description": "Data governance policy controlling export, editing, and UI masking per role.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["analyst", "viewer"]
+        },
+        "canExport": {
+          "type": "boolean"
+        },
+        "canCreateDashboard": {
+          "type": "boolean"
+        },
+        "canManageSources": {
+          "type": "boolean"
+        },
+        "canManageAlerts": {
+          "type": "boolean"
+        },
+        "maskedFields": {
+          "type": "array",
+          "description": "Up to 20 field keys masked in UI and exports for this role."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "role", "canExport", "canCreateDashboard", "canManageSources", "canManageAlerts", "maskedFields", "updatedAt"]
+    },
+    "PublicDatasetRecord": {
+      "title": "PublicDatasetRecord",
+      "description": "Non-sensitive metrics document readable by all members of the workspace (viewer, analyst, admin, owner).",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "label": { "type": "string", "maxLength": 40 },
+        "region": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 60 },
+        "isAnomaly": { "type": "boolean" },
+        "anomalyMetric": { "type": "string", "maxLength": 60 },
+        "orders": { "type": "number" },
+        "conversionRate": { "type": "number" },
+        "refundRate": { "type": "number" },
+        "qps": { "type": "number" },
+        "latencyP99": { "type": "number" },
+        "errorRate": { "type": "number" },
+        "cpuPct": { "type": "number" },
+        "memoryPct": { "type": "number" },
+        "dau": { "type": "number" },
+        "newSignups": { "type": "number" },
+        "retentionRate": { "type": "number" },
+        "churnRate": { "type": "number" },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recordId", "sourceId", "timestamp", "label", "region", "category", "isAnomaly", "createdAt"]
+    },
+    "AnalystDatasetRecord": {
+      "title": "AnalystDatasetRecord",
+      "description": "Business-sensitive metrics physically isolated from viewers; readable only by analyst, admin, or owner.",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "label": { "type": "string", "maxLength": 40 },
+        "revenue": { "type": "number" },
+        "avgOrderValue": { "type": "number" },
+        "arpu": { "type": "number" },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recordId", "sourceId", "timestamp", "label", "createdAt"]
+    },
+    "AdminDatasetRecord": {
+      "title": "AdminDatasetRecord",
+      "description": "Customer-identifying sensitive fields physically isolated from viewers and analysts; readable only by workspace admin or owner.",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "label": { "type": "string", "maxLength": 40 },
+        "customerTag": { "type": "string", "maxLength": 80 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recordId", "sourceId", "timestamp", "label", "customerTag", "createdAt"]
+    },
+    "IngestionCheckpoint": {
+      "title": "IngestionCheckpoint",
+      "description": "Per-source cursor checkpoint, exponential backoff retry state, and ingestion counters.",
+      "type": "object",
+      "properties": {
+        "sourceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cursor": { "type": "string", "maxLength": 128 },
+        "lastSuccessAt": { "type": "string", "maxLength": 64 },
+        "lastError": { "type": "string", "maxLength": 300 },
+        "consecutiveFailures": { "type": "number" },
+        "nextRetryAt": { "type": "string", "maxLength": 64 },
+        "acceptedCount": { "type": "number" },
+        "dedupedCount": { "type": "number" },
+        "quarantinedCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sourceId", "cursor", "consecutiveFailures", "acceptedCount", "dedupedCount", "quarantinedCount", "updatedAt"]
+    },
+    "QuarantineItem": {
+      "title": "QuarantineItem",
+      "description": "Isolated invalid, malformed, replayed, or failed-signature ingestion event prevented from polluting statistics.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceName": { "type": "string", "maxLength": 80 },
+        "reasonCode": {
+          "type": "string",
+          "enum": ["INVALID_SCHEMA", "MISSING_TIMESTAMP", "INVALID_NUMBER", "OUT_OF_RANGE", "SIGNATURE_INVALID", "REPLAY_EXPIRED", "DUPLICATE_EVENT"]
+        },
+        "reasonMessage": { "type": "string", "maxLength": 300 },
+        "rawPreview": { "type": "string", "maxLength": 1000 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "replayed", "dismissed"]
+        },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "sourceId", "sourceName", "reasonCode", "reasonMessage", "rawPreview", "status", "createdAt"]
+    },
+    "MetricRollup": {
+      "title": "MetricRollup",
+      "description": "Compact public-tier minute/hour statistical rollup bucket reducing dashboard read quota.",
+      "type": "object",
+      "properties": {
+        "bucketId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "granularity": { "type": "string", "enum": ["minute", "hour"] },
+        "bucketKey": { "type": "string", "maxLength": 40 },
+        "metric": { "type": "string", "maxLength": 60 },
+        "count": { "type": "number" },
+        "sum": { "type": "number" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "mean": { "type": "number" },
+        "anomalyCount": { "type": "number" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bucketId", "sourceId", "granularity", "bucketKey", "metric", "count", "sum", "min", "max", "mean", "anomalyCount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "PII-isolated user profiles."
+    },
+    "/users/{userId}/workspaceRefs/{workspaceId}": {
+      "schema": { "$ref": "#/entities/WorkspaceRef" },
+      "description": "User-private index of joined workspaces."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted platform admin marker documents."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Isolated tenant workspaces."
+    },
+    "/workspaces/{workspaceId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Master Gate membership and workspace-scoped roles."
+    },
+    "/workspaces/{workspaceId}/policies/{policyId}": {
+      "schema": { "$ref": "#/entities/RolePolicy" },
+      "description": "Workspace-scoped role policies."
+    },
+    "/workspaces/{workspaceId}/dashboards/{dashboardId}": {
+      "schema": { "$ref": "#/entities/Dashboard" },
+      "description": "Workspace-scoped custom dashboards."
+    },
+    "/workspaces/{workspaceId}/dataSources/{sourceId}": {
+      "schema": { "$ref": "#/entities/DataSource" },
+      "description": "Workspace-scoped data source configurations."
+    },
+    "/workspaces/{workspaceId}/alertRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/AlertRule" },
+      "description": "Workspace-scoped anomaly detection rules."
+    },
+    "/workspaces/{workspaceId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/AlertEvent" },
+      "description": "Workspace-scoped triggered alert events."
+    },
+    "/workspaces/{workspaceId}/alerts/{alertId}/deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/AlertDelivery" },
+      "description": "Immutable outbound webhook notification delivery audit logs."
+    },
+    "/workspaces/{workspaceId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable workspace operation audit logs."
+    },
+    "/workspaces/{workspaceId}/datasets/{sourceId}/public/{recordId}": {
+      "schema": { "$ref": "#/entities/PublicDatasetRecord" },
+      "description": "Public tier data records readable by all workspace members."
+    },
+    "/workspaces/{workspaceId}/datasets/{sourceId}/analyst/{recordId}": {
+      "schema": { "$ref": "#/entities/AnalystDatasetRecord" },
+      "description": "Analyst tier sensitive numeric records blocked for viewers."
+    },
+    "/workspaces/{workspaceId}/datasets/{sourceId}/admin/{recordId}": {
+      "schema": { "$ref": "#/entities/AdminDatasetRecord" },
+      "description": "Admin tier identifying records blocked for viewers and analysts."
+    },
+    "/workspaces/{workspaceId}/checkpoints/{sourceId}": {
+      "schema": { "$ref": "#/entities/IngestionCheckpoint" },
+      "description": "Per-source cursor checkpoint, backoff state, and dedupe counters."
+    },
+    "/workspaces/{workspaceId}/quarantine/{itemId}": {
+      "schema": { "$ref": "#/entities/QuarantineItem" },
+      "description": "Isolated invalid/malformed ingestion payloads restricted to analyst and above."
+    },
+    "/workspaces/{workspaceId}/rollups/{bucketId}": {
+      "schema": { "$ref": "#/entities/MetricRollup" },
+      "description": "Compact public-tier minute/hour statistical rollup aggregates."
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "appId": "com.shulan.analytics",
+  "appName": "数澜分析",
+  "webDir": "www",
+  "server": {
+    "url": "https://ais-pre-l4rqold66j7uy7ulz62ouk-572476214992.us-east1.run.app",
+    "cleartext": false,
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "ais-pre-l4rqold66j7uy7ulz62ouk-572476214992.us-east1.run.app",
+      "*.run.app",
+      "accounts.google.com",
+      "*.firebaseapp.com",
+      "*.googleapis.com"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

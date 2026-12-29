@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>数澜分析 — 网络连接提示</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: #f8fafc;
+        color: #0f172a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .card {
+        width: 100%;
+        max-width: 400px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.12);
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 600;
+        color: #b45309;
+        background: #fef3c7;
+        border: 1px solid #fde68a;
+        border-radius: 6px;
+        padding: 3px 8px;
+        margin-bottom: 12px;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 8px;
+      }
+      p {
+        font-size: 13px;
+        line-height: 1.65;
+        color: #475569;
+        margin: 0 0 16px;
+      }
+      ul {
+        margin: 0 0 20px;
+        padding-left: 18px;
+        font-size: 12px;
+        line-height: 1.7;
+        color: #64748b;
+      }
+      button {
+        width: 100%;
+        height: 42px;
+        border: none;
+        border-radius: 10px;
+        background: #0f172a;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:active {
+        opacity: 0.9;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="tag">连接暂不可用</div>
+      <h1>无法连接至「数澜分析」云端服务</h1>
+      <p>当前 Android 客户端采用在线实时同步模式，需要接入网络后才能加载您的仪表盘、多维分析与异常预警。</p>
+      <ul>
+        <li>请确认手机已开启 Wi-Fi 或移动蜂窝网络</li>
+        <li>若处于企业内网，请确认未拦截云端分析服务域名</li>
+        <li>若服务器正在升级重启，请等待数秒后重试</li>
+      </ul>
+      <button type="button" onclick="window.location.reload()">重新连接</button>
+    </main>
+  </body>
+</html>

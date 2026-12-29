@@ -1,0 +1,64 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: 'Live web app URL (optional, defaults to shared URL)'
+        required: false
+        default: 'https://ais-pre-l4rqold66j7uy7ulz62ouk-572476214992.us-east1.run.app'
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare desktop icon and app-config.json
+        shell: pwsh
+        run: |
+          Copy-Item -Path "public/pwa-512x512.png" -Destination "electron/icon.png" -Force
+          $targetUrl = "${{ github.event.inputs.app_url }}".Trim().TrimEnd('/')
+          if ([string]::IsNullOrWhiteSpace($targetUrl)) {
+            $targetUrl = "https://ais-pre-l4rqold66j7uy7ulz62ouk-572476214992.us-east1.run.app"
+          }
+          $uri = $null
+          if (-not ([System.Uri]::TryCreate($targetUrl, [System.UriKind]::Absolute, [ref]$uri) -and ($uri.Scheme -eq 'https' -or $uri.Scheme -eq 'http'))) {
+            throw "Invalid app_url: $targetUrl"
+          }
+          $cfg = @{
+            appUrl  = $targetUrl
+            appName = "数澜分析"
+            version = "1.0.0"
+          }
+          $cfg | ConvertTo-Json -Depth 4 | Set-Content -Path "electron/app-config.json" -Encoding UTF8
+
+      - name: Install Electron dependencies
+        working-directory: electron
+        run: npm install
+
+      - name: Build Windows .exe (NSIS + Portable)
+        working-directory: electron
+        run: npm run dist:win
+
+      - name: Bundle installer guide with build outputs
+        shell: pwsh
+        run: Copy-Item -Path "electron/INSTALL.md" -Destination "electron/dist/INSTALL.md" -Force
+
+      - name: Upload Windows .exe installers and guide
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShuLanAnalytics-Windows-EXE
+          path: |
+            electron/dist/*.exe
+            electron/dist/INSTALL.md
+          if-no-files-found: error

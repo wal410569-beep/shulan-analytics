@@ -1,0 +1,18 @@
+{
+  "name": "shulan-analytics-android",
+  "version": "1.0.0",
+  "description": "数澜分析 — Capacitor Android 在线壳打包工程",
+  "private": true,
+  "scripts": {
+    "prepare:shell": "node scripts/prepare-android.mjs",
+    "cap:add": "npx cap add android",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.1.0",
+    "@capacitor/core": "^7.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.1.0"
+  }
+}

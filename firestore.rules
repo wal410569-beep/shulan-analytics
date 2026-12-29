@@ -1,0 +1,1159 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userProfilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    // Workspace Master Gate helpers
+    function workspacePath(workspaceId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId);
+    }
+
+    function wsMemberPath(workspaceId, uid) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(uid);
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isVerifiedUser()
+        && exists(wsMemberPath(workspaceId, request.auth.uid));
+    }
+
+    function wsRole(workspaceId) {
+      return get(wsMemberPath(workspaceId, request.auth.uid)).data.role;
+    }
+
+    function isWorkspaceAnalystOrAbove(workspaceId) {
+      return isAdmin() || (
+        isWorkspaceMember(workspaceId)
+        && wsRole(workspaceId) in ['owner', 'admin', 'analyst']
+      );
+    }
+
+    function isWorkspaceAdmin(workspaceId) {
+      return isAdmin() || (
+        isWorkspaceMember(workspaceId)
+        && wsRole(workspaceId) in ['owner', 'admin']
+      );
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isAdmin() || (
+        isWorkspaceMember(workspaceId)
+        && wsRole(workspaceId) == 'owner'
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalStringArray(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidWidgetArray(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is map && arr[0].keys().hasAll(['id', 'title', 'chartType', 'sourceId'])));
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'email', 'displayName', 'department', 'role', 'canExport', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'email', 'displayName', 'department', 'role', 'canExport', 'defaultWorkspaceId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && isValidString(data.email, 3, 200)
+        && isValidString(data.displayName, 1, 80)
+        && isValidString(data.department, 0, 60)
+        && data.role in ['admin', 'analyst', 'viewer']
+        && data.canExport is bool
+        && (!('defaultWorkspaceId' in data) || isValidId(data.defaultWorkspaceId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceRef(data, workspaceId) {
+      return data.keys().hasAll(['workspaceId', 'name', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['workspaceId', 'name', 'role', 'joinedAt'])
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidString(data.name, 1, 80)
+        && data.role in ['owner', 'admin', 'analyst', 'viewer']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data, adminUid) {
+      return data.keys().hasAll(['userId', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'grantedBy', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == adminUid
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'description', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidString(data.name, 1, 80)
+        && isValidString(data.description, 0, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMember(data, memberUid) {
+      return data.keys().hasAll([
+          'userId', 'email', 'displayName', 'department', 'role', 'canExport', 'grantedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'email', 'displayName', 'department', 'role', 'canExport', 'grantedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == memberUid
+        && isValidString(data.email, 3, 200)
+        && isValidString(data.displayName, 1, 80)
+        && isValidString(data.department, 0, 60)
+        && data.role in ['owner', 'admin', 'analyst', 'viewer']
+        && data.canExport is bool
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDashboard(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'description', 'visibility', 'widgets', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'description', 'visibility', 'widgets', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.title, 1, 80)
+        && isValidString(data.description, 0, 300)
+        && data.visibility in ['private', 'team']
+        && isValidWidgetArray(data.widgets, 20)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDataSource(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'type', 'endpoint', 'accessLevel', 'refreshSeconds',
+          'status', 'description', 'sampleFields', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'type', 'endpoint', 'accessLevel', 'refreshSeconds',
+          'status', 'description', 'sampleFields', 'secretRef', 'authHeaderType',
+          'retentionDays',
+          'dbHost', 'dbPort', 'dbName', 'dbUser', 'dbSslMode', 'dbCaRef',
+          'dbQueryTemplate', 'dbTimeoutMs', 'dbMaxRows', 'dbReadOnlyEnforced',
+          'lastHealthStatus', 'lastHealthCheckedAt', 'lastHealthLatencyMs', 'lastHealthMessage',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.name, 1, 80)
+        && data.type in ['stream', 'csv', 'rest', 'webhook', 'postgres', 'mysql']
+        && isValidString(data.endpoint, 0, 500)
+        && data.accessLevel in ['public', 'analyst', 'admin']
+        && data.refreshSeconds is number
+        && data.refreshSeconds >= 0
+        && data.refreshSeconds <= 86400
+        && data.status in ['active', 'paused', 'error']
+        && isValidString(data.description, 0, 300)
+        && isValidOptionalStringArray(data.sampleFields, 20)
+        && (!('secretRef' in data) || (data.secretRef is string && data.secretRef.size() <= 40 && data.secretRef.matches('^[A-Z0-9_]{0,40}$')))
+        && (!('authHeaderType' in data) || data.authHeaderType in ['none', 'bearer', 'apiKey'])
+        && (!('retentionDays' in data) || data.retentionDays in [7, 30, 90])
+        && (!('dbHost' in data) || isValidString(data.dbHost, 1, 253))
+        && (!('dbPort' in data) || (data.dbPort is int && data.dbPort >= 1 && data.dbPort <= 65535))
+        && (!('dbName' in data) || isValidString(data.dbName, 1, 128))
+        && (!('dbUser' in data) || isValidString(data.dbUser, 1, 128))
+        && (!('dbSslMode' in data) || data.dbSslMode in ['verify-full', 'verify-ca'])
+        && (!('dbCaRef' in data) || (data.dbCaRef is string && data.dbCaRef.size() <= 40 && data.dbCaRef.matches('^[A-Z0-9_]{0,40}$')))
+        && (!('dbQueryTemplate' in data) || isValidString(data.dbQueryTemplate, 0, 2000))
+        && (!('dbTimeoutMs' in data) || (data.dbTimeoutMs is number && data.dbTimeoutMs >= 1000 && data.dbTimeoutMs <= 15000))
+        && (!('dbMaxRows' in data) || (data.dbMaxRows is number && data.dbMaxRows >= 1 && data.dbMaxRows <= 500))
+        && (!('dbReadOnlyEnforced' in data) || data.dbReadOnlyEnforced is bool)
+        && (!('lastHealthStatus' in data) || data.lastHealthStatus in ['healthy', 'degraded', 'error', 'untested'])
+        && (!('lastHealthCheckedAt' in data) || isValidString(data.lastHealthCheckedAt, 0, 40))
+        && (!('lastHealthLatencyMs' in data) || (data.lastHealthLatencyMs is number && data.lastHealthLatencyMs >= 0 && data.lastHealthLatencyMs <= 120000))
+        && (!('lastHealthMessage' in data) || isValidString(data.lastHealthMessage, 0, 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertRule(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'sourceId', 'metric', 'mode', 'operator',
+          'threshold', 'severity', 'enabled', 'notifyWebhook', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'sourceId', 'metric', 'mode', 'operator',
+          'threshold', 'severity', 'enabled', 'notifyWebhook',
+          'minSamples', 'consecutiveRequired', 'cooldownSeconds', 'dimensionKey',
+          'escalateAfterCount', 'autoResolve', 'recoveryStreak',
+          'webhookUrl', 'webhookSecretRef',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.name, 1, 80)
+        && isValidId(data.sourceId)
+        && isValidString(data.metric, 1, 60)
+        && data.mode in ['threshold', 'zscore']
+        && data.operator in ['gt', 'lt']
+        && data.threshold is number
+        && data.severity in ['critical', 'warning', 'info']
+        && data.enabled is bool
+        && data.notifyWebhook is bool
+        && (!('minSamples' in data) || (data.minSamples is number && data.minSamples >= 1 && data.minSamples <= 500))
+        && (!('consecutiveRequired' in data) || (data.consecutiveRequired is number && data.consecutiveRequired >= 1 && data.consecutiveRequired <= 20))
+        && (!('cooldownSeconds' in data) || (data.cooldownSeconds is number && data.cooldownSeconds >= 0 && data.cooldownSeconds <= 86400))
+        && (!('dimensionKey' in data) || data.dimensionKey in ['none', 'region', 'category'])
+        && (!('escalateAfterCount' in data) || (data.escalateAfterCount is number && data.escalateAfterCount >= 0 && data.escalateAfterCount <= 100))
+        && (!('autoResolve' in data) || data.autoResolve is bool)
+        && (!('recoveryStreak' in data) || (data.recoveryStreak is number && data.recoveryStreak >= 1 && data.recoveryStreak <= 20))
+        && (!('webhookUrl' in data) || (isValidString(data.webhookUrl, 0, 500) && (data.webhookUrl == '' || data.webhookUrl.matches('^https?://.*'))))
+        && (!('webhookSecretRef' in data) || (isValidString(data.webhookSecretRef, 0, 40) && data.webhookSecretRef.matches('^[A-Z0-9_]{0,40}$')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiDimItem(item) {
+      return item is map
+        && item.keys().hasAll(['dimensionType', 'dimensionValue', 'direction', 'impactSummary'])
+        && item.keys().hasOnly(['dimensionType', 'dimensionValue', 'direction', 'impactSummary'])
+        && item.dimensionType in ['region', 'category', 'overall']
+        && isValidString(item.dimensionValue, 1, 80)
+        && item.direction in ['up', 'down', 'flat']
+        && isValidString(item.impactSummary, 1, 180);
+    }
+
+    function isValidAiDriverItem(item) {
+      return item is map
+        && item.keys().hasAll(['metricKey', 'metricLabel', 'direction', 'hypothesis'])
+        && item.keys().hasOnly(['metricKey', 'metricLabel', 'direction', 'hypothesis'])
+        && isValidString(item.metricKey, 1, 60)
+        && isValidString(item.metricLabel, 1, 60)
+        && item.direction in ['up', 'down', 'flat']
+        && isValidString(item.hypothesis, 1, 200);
+    }
+
+    function isValidAiActionItem(item) {
+      return item is map
+        && item.keys().hasAll(['priority', 'title', 'detail'])
+        && item.keys().hasOnly(['priority', 'title', 'detail'])
+        && item.priority in ['high', 'medium', 'low']
+        && isValidString(item.title, 1, 80)
+        && isValidString(item.detail, 1, 200);
+    }
+
+    function isValidAiDiagnosis(diag) {
+      return diag is map
+        && diag.keys().hasAll([
+          'summary', 'volatilityInsight', 'confidence', 'confidenceReason',
+          'keyDimensions', 'correlatedDrivers', 'actionItems',
+          'sampleCount', 'generatedAt', 'generatedBy', 'generatedByName'
+        ])
+        && diag.keys().hasOnly([
+          'summary', 'volatilityInsight', 'confidence', 'confidenceReason',
+          'keyDimensions', 'correlatedDrivers', 'actionItems',
+          'sampleCount', 'generatedAt', 'generatedBy', 'generatedByName'
+        ])
+        && isValidString(diag.summary, 1, 360)
+        && isValidString(diag.volatilityInsight, 1, 320)
+        && diag.confidence in ['high', 'medium', 'low']
+        && isValidString(diag.confidenceReason, 1, 220)
+        && diag.keyDimensions is list && diag.keyDimensions.size() <= 4
+        && (diag.keyDimensions.size() < 1 || isValidAiDimItem(diag.keyDimensions[0]))
+        && (diag.keyDimensions.size() < 2 || isValidAiDimItem(diag.keyDimensions[1]))
+        && (diag.keyDimensions.size() < 3 || isValidAiDimItem(diag.keyDimensions[2]))
+        && (diag.keyDimensions.size() < 4 || isValidAiDimItem(diag.keyDimensions[3]))
+        && diag.correlatedDrivers is list && diag.correlatedDrivers.size() <= 4
+        && (diag.correlatedDrivers.size() < 1 || isValidAiDriverItem(diag.correlatedDrivers[0]))
+        && (diag.correlatedDrivers.size() < 2 || isValidAiDriverItem(diag.correlatedDrivers[1]))
+        && (diag.correlatedDrivers.size() < 3 || isValidAiDriverItem(diag.correlatedDrivers[2]))
+        && (diag.correlatedDrivers.size() < 4 || isValidAiDriverItem(diag.correlatedDrivers[3]))
+        && diag.actionItems is list && diag.actionItems.size() <= 4
+        && (diag.actionItems.size() < 1 || isValidAiActionItem(diag.actionItems[0]))
+        && (diag.actionItems.size() < 2 || isValidAiActionItem(diag.actionItems[1]))
+        && (diag.actionItems.size() < 3 || isValidAiActionItem(diag.actionItems[2]))
+        && (diag.actionItems.size() < 4 || isValidAiActionItem(diag.actionItems[3]))
+        && diag.sampleCount is number && diag.sampleCount >= 0 && diag.sampleCount <= 100000
+        && isValidString(diag.generatedAt, 1, 64)
+        && isValidString(diag.generatedBy, 1, 128)
+        && isValidString(diag.generatedByName, 1, 80);
+    }
+
+    function isValidAlertEvent(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ruleId', 'ruleName', 'sourceName', 'metric',
+          'actualValue', 'thresholdValue', 'severity', 'status', 'message',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ruleId', 'ruleName', 'sourceId', 'sourceName', 'metric',
+          'actualValue', 'thresholdValue', 'severity', 'originalSeverity', 'status', 'message',
+          'dimensionKey', 'dimensionValue', 'dedupeKey', 'incidentType', 'occurrenceCount',
+          'firstTriggeredAt', 'lastTriggeredAt', 'escalated',
+          'handledBy', 'handledByName', 'handledAt', 'resolvedAt', 'autoResolved',
+          'deliveryStatus', 'deliveryAttempts', 'lastDeliveryError', 'lastDeliveryAt',
+          'aiDiagnosis',
+          'ruleMode', 'triggerOperator', 'triggerBaselineMean', 'triggerBaselineStdDev',
+          'triggerSampleCount', 'triggerZScore', 'triggerCooldownSeconds',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.ruleId)
+        && isValidString(data.ruleName, 1, 80)
+        && (!('sourceId' in data) || isValidString(data.sourceId, 0, 128))
+        && isValidString(data.sourceName, 1, 80)
+        && isValidString(data.metric, 1, 60)
+        && data.actualValue is number
+        && data.thresholdValue is number
+        && data.severity in ['critical', 'warning', 'info']
+        && (!('originalSeverity' in data) || data.originalSeverity in ['critical', 'warning', 'info'])
+        && data.status in ['open', 'acknowledged', 'resolved']
+        && isValidString(data.message, 1, 300)
+        && (!('dimensionKey' in data) || data.dimensionKey in ['none', 'region', 'category'])
+        && (!('dimensionValue' in data) || isValidString(data.dimensionValue, 0, 80))
+        && (!('dedupeKey' in data) || isValidString(data.dedupeKey, 0, 200))
+        && (!('incidentType' in data) || data.incidentType in ['single', 'sustained'])
+        && (!('occurrenceCount' in data) || (data.occurrenceCount is number && data.occurrenceCount >= 1 && data.occurrenceCount <= 1000000))
+        && (!('firstTriggeredAt' in data) || isValidString(data.firstTriggeredAt, 0, 64))
+        && (!('lastTriggeredAt' in data) || isValidString(data.lastTriggeredAt, 0, 64))
+        && (!('escalated' in data) || data.escalated is bool)
+        && (!('handledBy' in data) || isValidString(data.handledBy, 0, 128))
+        && (!('handledByName' in data) || isValidString(data.handledByName, 0, 80))
+        && (!('handledAt' in data) || isValidString(data.handledAt, 0, 64))
+        && (!('resolvedAt' in data) || isValidString(data.resolvedAt, 0, 64))
+        && (!('autoResolved' in data) || data.autoResolved is bool)
+        && (!('deliveryStatus' in data) || data.deliveryStatus in ['skipped', 'pending', 'sent', 'failed'])
+        && (!('deliveryAttempts' in data) || (data.deliveryAttempts is number && data.deliveryAttempts >= 0 && data.deliveryAttempts <= 1000))
+        && (!('lastDeliveryError' in data) || isValidString(data.lastDeliveryError, 0, 300))
+        && (!('lastDeliveryAt' in data) || isValidString(data.lastDeliveryAt, 0, 64))
+        && (!('aiDiagnosis' in data) || isValidAiDiagnosis(data.aiDiagnosis))
+        && (!('ruleMode' in data) || data.ruleMode in ['zscore', 'threshold'])
+        && (!('triggerOperator' in data) || data.triggerOperator in ['gt', 'lt'])
+        && (!('triggerBaselineMean' in data) || data.triggerBaselineMean is number)
+        && (!('triggerBaselineStdDev' in data) || data.triggerBaselineStdDev is number)
+        && (!('triggerSampleCount' in data) || (data.triggerSampleCount is number && data.triggerSampleCount >= 0 && data.triggerSampleCount <= 1000000))
+        && (!('triggerZScore' in data) || data.triggerZScore is number)
+        && (!('triggerCooldownSeconds' in data) || (data.triggerCooldownSeconds is number && data.triggerCooldownSeconds >= 0 && data.triggerCooldownSeconds <= 86400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertDelivery(data, alertId) {
+      return data.keys().hasAll([
+          'deliveryId', 'alertId', 'attempt', 'status', 'durationMs',
+          'targetHost', 'mode', 'triggeredBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'deliveryId', 'alertId', 'attempt', 'status', 'httpStatus',
+          'durationMs', 'targetHost', 'errorMessage', 'mode', 'triggeredBy', 'createdAt'
+        ])
+        && isValidId(data.deliveryId)
+        && isValidId(data.alertId)
+        && data.alertId == alertId
+        && data.attempt is number && data.attempt >= 1 && data.attempt <= 1000
+        && data.status in ['sent', 'failed']
+        && (!('httpStatus' in data) || (data.httpStatus is number && data.httpStatus >= 0 && data.httpStatus <= 599))
+        && data.durationMs is number && data.durationMs >= 0 && data.durationMs <= 120000
+        && isValidString(data.targetHost, 0, 120)
+        && (!('errorMessage' in data) || isValidString(data.errorMessage, 0, 300))
+        && data.mode in ['auto', 'manual_retry', 'simulation']
+        && isValidString(data.triggeredBy, 1, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data, logId) {
+      return data.keys().hasAll([
+          'logId', 'action', 'actorUid', 'actorEmail', 'actorRole',
+          'targetType', 'targetId', 'targetLabel', 'outcome', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'logId', 'action', 'actorUid', 'actorEmail', 'actorRole',
+          'targetType', 'targetId', 'targetLabel', 'outcome', 'summary', 'createdAt'
+        ])
+        && isValidId(data.logId)
+        && data.logId == logId
+        && data.action in [
+          'auth.login', 'auth.logout', 'permission.update',
+          'source.create', 'source.update', 'source.delete',
+          'data.export', 'alert.rule_change', 'alert.handle',
+          'alert.deliver_retry', 'lifecycle.cleanup', 'lifecycle.backup'
+        ]
+        && isValidId(data.actorUid)
+        && isValidString(data.actorEmail, 0, 200)
+        && isValidString(data.actorRole, 1, 32)
+        && isValidString(data.targetType, 1, 40)
+        && isValidString(data.targetId, 0, 128)
+        && isValidString(data.targetLabel, 0, 120)
+        && data.outcome in ['success', 'denied', 'failed']
+        && isValidString(data.summary, 1, 300)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRolePolicy(data) {
+      return data.keys().hasAll([
+          'ownerId', 'role', 'canExport', 'canCreateDashboard',
+          'canManageSources', 'canManageAlerts', 'maskedFields', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'role', 'canExport', 'canCreateDashboard',
+          'canManageSources', 'canManageAlerts', 'maskedFields', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.role in ['analyst', 'viewer']
+        && data.canExport is bool
+        && data.canCreateDashboard is bool
+        && data.canManageSources is bool
+        && data.canManageAlerts is bool
+        && isValidOptionalStringArray(data.maskedFields, 20)
+        && data.updatedAt is timestamp;
+    }
+
+    // Strict allowlists guarantee sensitive fields can NEVER be placed in lower tiers
+    function isValidPublicDatasetRecord(data, sourceId, recordId) {
+      return data.keys().hasAll([
+          'recordId', 'sourceId', 'timestamp', 'label', 'region', 'category', 'isAnomaly', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'recordId', 'sourceId', 'timestamp', 'label', 'region', 'category', 'isAnomaly', 'anomalyMetric',
+          'orders', 'conversionRate', 'refundRate',
+          'qps', 'latencyP99', 'errorRate', 'cpuPct', 'memoryPct',
+          'dau', 'newSignups', 'retentionRate', 'churnRate',
+          'idempotencyKey', 'expiresAt',
+          'createdAt'
+        ])
+        && isValidId(data.recordId)
+        && data.recordId == recordId
+        && isValidId(data.sourceId)
+        && data.sourceId == sourceId
+        && isValidString(data.timestamp, 1, 64)
+        && isValidString(data.label, 1, 40)
+        && isValidString(data.region, 0, 40)
+        && isValidString(data.category, 0, 60)
+        && data.isAnomaly is bool
+        && (!('anomalyMetric' in data) || isValidString(data.anomalyMetric, 0, 60))
+        && (!('orders' in data) || data.orders is number)
+        && (!('conversionRate' in data) || data.conversionRate is number)
+        && (!('refundRate' in data) || data.refundRate is number)
+        && (!('qps' in data) || data.qps is number)
+        && (!('latencyP99' in data) || data.latencyP99 is number)
+        && (!('errorRate' in data) || data.errorRate is number)
+        && (!('cpuPct' in data) || data.cpuPct is number)
+        && (!('memoryPct' in data) || data.memoryPct is number)
+        && (!('dau' in data) || data.dau is number)
+        && (!('newSignups' in data) || data.newSignups is number)
+        && (!('retentionRate' in data) || data.retentionRate is number)
+        && (!('churnRate' in data) || data.churnRate is number)
+        && (!('idempotencyKey' in data) || isValidString(data.idempotencyKey, 1, 128))
+        && (!('expiresAt' in data) || data.expiresAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnalystDatasetRecord(data, sourceId, recordId) {
+      return data.keys().hasAll(['recordId', 'sourceId', 'timestamp', 'label', 'createdAt'])
+        && data.keys().hasOnly([
+          'recordId', 'sourceId', 'timestamp', 'label', 'revenue', 'avgOrderValue', 'arpu',
+          'idempotencyKey', 'expiresAt', 'createdAt'
+        ])
+        && isValidId(data.recordId)
+        && data.recordId == recordId
+        && isValidId(data.sourceId)
+        && data.sourceId == sourceId
+        && isValidString(data.timestamp, 1, 64)
+        && isValidString(data.label, 1, 40)
+        && (!('revenue' in data) || data.revenue is number)
+        && (!('avgOrderValue' in data) || data.avgOrderValue is number)
+        && (!('arpu' in data) || data.arpu is number)
+        && (!('idempotencyKey' in data) || isValidString(data.idempotencyKey, 1, 128))
+        && (!('expiresAt' in data) || data.expiresAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminDatasetRecord(data, sourceId, recordId) {
+      return data.keys().hasAll(['recordId', 'sourceId', 'timestamp', 'label', 'customerTag', 'createdAt'])
+        && data.keys().hasOnly([
+          'recordId', 'sourceId', 'timestamp', 'label', 'customerTag',
+          'idempotencyKey', 'expiresAt', 'createdAt'
+        ])
+        && isValidId(data.recordId)
+        && data.recordId == recordId
+        && isValidId(data.sourceId)
+        && data.sourceId == sourceId
+        && isValidString(data.timestamp, 1, 64)
+        && isValidString(data.label, 1, 40)
+        && isValidString(data.customerTag, 1, 80)
+        && (!('idempotencyKey' in data) || isValidString(data.idempotencyKey, 1, 128))
+        && (!('expiresAt' in data) || data.expiresAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCheckpoint(data, sourceId) {
+      return data.keys().hasAll([
+          'sourceId', 'cursor', 'consecutiveFailures', 'acceptedCount',
+          'dedupedCount', 'quarantinedCount', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sourceId', 'cursor', 'lastSuccessAt', 'lastError', 'consecutiveFailures',
+          'nextRetryAt', 'acceptedCount', 'dedupedCount', 'quarantinedCount', 'updatedAt'
+        ])
+        && isValidId(data.sourceId)
+        && data.sourceId == sourceId
+        && isValidString(data.cursor, 0, 128)
+        && (!('lastSuccessAt' in data) || isValidString(data.lastSuccessAt, 0, 64))
+        && (!('lastError' in data) || isValidString(data.lastError, 0, 300))
+        && data.consecutiveFailures is number && data.consecutiveFailures >= 0 && data.consecutiveFailures <= 10000
+        && (!('nextRetryAt' in data) || isValidString(data.nextRetryAt, 0, 64))
+        && data.acceptedCount is number && data.acceptedCount >= 0
+        && data.dedupedCount is number && data.dedupedCount >= 0
+        && data.quarantinedCount is number && data.quarantinedCount >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuarantineItem(data, itemId) {
+      return data.keys().hasAll([
+          'itemId', 'sourceId', 'sourceName', 'reasonCode', 'reasonMessage',
+          'rawPreview', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'itemId', 'sourceId', 'sourceName', 'reasonCode', 'reasonMessage',
+          'rawPreview', 'status', 'expiresAt', 'createdAt'
+        ])
+        && isValidId(data.itemId)
+        && data.itemId == itemId
+        && isValidId(data.sourceId)
+        && isValidString(data.sourceName, 1, 80)
+        && data.reasonCode in ['INVALID_SCHEMA', 'MISSING_TIMESTAMP', 'INVALID_NUMBER', 'OUT_OF_RANGE', 'SIGNATURE_INVALID', 'REPLAY_EXPIRED', 'DUPLICATE_EVENT']
+        && isValidString(data.reasonMessage, 1, 300)
+        && isValidString(data.rawPreview, 0, 1000)
+        && data.status in ['pending', 'replayed', 'dismissed']
+        && (!('expiresAt' in data) || data.expiresAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMetricRollup(data, bucketId) {
+      return data.keys().hasAll([
+          'bucketId', 'sourceId', 'granularity', 'bucketKey', 'metric',
+          'count', 'sum', 'min', 'max', 'mean', 'anomalyCount', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bucketId', 'sourceId', 'granularity', 'bucketKey', 'metric',
+          'count', 'sum', 'min', 'max', 'mean', 'anomalyCount', 'expiresAt', 'updatedAt'
+        ])
+        && isValidId(data.bucketId)
+        && data.bucketId == bucketId
+        && isValidId(data.sourceId)
+        && data.granularity in ['minute', 'hour']
+        && isValidString(data.bucketKey, 1, 40)
+        && isValidString(data.metric, 1, 60)
+        && !(data.metric in ['revenue', 'avgOrderValue', 'arpu', 'customerTag'])
+        && data.count is number && data.count >= 0
+        && data.sum is number
+        && data.min is number
+        && data.max is number
+        && data.mean is number
+        && data.anomalyCount is number && data.anomalyCount >= 0
+        && (!('expiresAt' in data) || data.expiresAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // PII-Isolated User Profiles & Workspace Index
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().email == request.auth.token.email
+            && incoming().role == 'viewer'
+            && incoming().canExport == false)
+          || isAdmin()
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'defaultWorkspaceId', 'updatedAt']))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'defaultWorkspaceId', 'role', 'canExport', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // User-private workspace membership index
+      match /workspaceRefs/{workspaceId} {
+        allow get: if isValidId(userId) && isValidId(workspaceId) && isVerifiedUser() && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId)
+          && isValidId(workspaceId)
+          && isVerifiedUser()
+          && isValidWorkspaceRef(incoming(), workspaceId)
+          && incoming().joinedAt == request.time
+          && existsAfter(wsMemberPath(workspaceId, userId))
+          && (isOwner(userId) || isWorkspaceAdmin(workspaceId) || isAdmin());
+        allow update: if isValidId(userId)
+          && isValidId(workspaceId)
+          && isVerifiedUser()
+          && isValidWorkspaceRef(incoming(), workspaceId)
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().joinedAt == existing().joinedAt
+          && (
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name']))
+            || isWorkspaceAdmin(workspaceId)
+            || isAdmin()
+          );
+        allow delete: if isValidId(userId)
+          && isValidId(workspaceId)
+          && isVerifiedUser()
+          && (isOwner(userId) || isWorkspaceAdmin(workspaceId) || isAdmin());
+      }
+    }
+
+    // Trusted Platform Admin registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isVerifiedUser() && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminMarker(incoming(), adminUid)
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin() && adminUid != request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Multi-Workspace Isolation Hierarchy
+    // ---------------------------------------------------------
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid
+        || isWorkspaceMember(workspaceId)
+        || isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      // Atomicity Guarantee: creator must synchronously write their own owner member doc
+      allow create: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(wsMemberPath(workspaceId, request.auth.uid))
+        && getAfter(wsMemberPath(workspaceId, request.auth.uid)).data.role == 'owner';
+
+      allow update: if isValidId(workspaceId)
+        && isVerifiedUser()
+        && isValidWorkspace(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isWorkspaceOwner(workspaceId) || isWorkspaceAdmin(workspaceId))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt']);
+
+      allow delete: if isValidId(workspaceId) && isWorkspaceOwner(workspaceId);
+
+      // Workspace Members (Master Gate source of truth)
+      match /members/{memberUid} {
+        allow get: if isValidId(workspaceId) && isValidId(memberUid) && isVerifiedUser() && (
+          isOwner(memberUid) || isWorkspaceAdmin(workspaceId) || isAdmin()
+        );
+        allow list: if isValidId(workspaceId) && isVerifiedUser() && (
+          isWorkspaceAdmin(workspaceId) || isAdmin()
+        );
+
+        allow create: if isValidId(workspaceId)
+          && isValidId(memberUid)
+          && isVerifiedUser()
+          && isValidWorkspaceMember(incoming(), memberUid)
+          && incoming().grantedBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (isOwner(memberUid)
+              && incoming().role == 'owner'
+              && incoming().canExport == true
+              && existsAfter(workspacePath(workspaceId))
+              && getAfter(workspacePath(workspaceId)).data.ownerId == request.auth.uid)
+            || ((isWorkspaceOwner(workspaceId) || isAdmin())
+              && incoming().role in ['admin', 'analyst', 'viewer'])
+            || (isWorkspaceAdmin(workspaceId)
+              && incoming().role in ['analyst', 'viewer'])
+          );
+
+        allow update: if isValidId(workspaceId)
+          && isValidId(memberUid)
+          && isVerifiedUser()
+          && isValidWorkspaceMember(incoming(), memberUid)
+          && incoming().userId == existing().userId
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isOwner(memberUid)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'updatedAt']))
+            || ((isWorkspaceOwner(workspaceId) || isAdmin())
+              && existing().role != 'owner'
+              && incoming().role in ['admin', 'analyst', 'viewer']
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'role', 'canExport', 'updatedAt']))
+            || (isWorkspaceAdmin(workspaceId)
+              && existing().role in ['analyst', 'viewer']
+              && incoming().role in ['analyst', 'viewer']
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'role', 'canExport', 'updatedAt']))
+          );
+
+        allow delete: if isValidId(workspaceId)
+          && isValidId(memberUid)
+          && isVerifiedUser()
+          && existing().role != 'owner'
+          && (
+            isOwner(memberUid)
+            || isWorkspaceOwner(workspaceId)
+            || (isWorkspaceAdmin(workspaceId) && existing().role in ['analyst', 'viewer'])
+            || isAdmin()
+          );
+      }
+
+      // Workspace Role Policies
+      match /policies/{policyId} {
+        allow get: if isValidId(workspaceId) && isValidId(policyId) && isWorkspaceMember(workspaceId);
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId);
+
+        allow create: if isValidId(workspaceId)
+          && isValidId(policyId)
+          && policyId in ['analyst', 'viewer']
+          && isWorkspaceAdmin(workspaceId)
+          && isValidRolePolicy(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().role == policyId
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(workspaceId)
+          && isValidId(policyId)
+          && isWorkspaceAdmin(workspaceId)
+          && isValidRolePolicy(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().role == existing().role
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'canExport', 'canCreateDashboard', 'canManageSources',
+            'canManageAlerts', 'maskedFields', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(workspaceId) && isValidId(policyId) && isWorkspaceAdmin(workspaceId);
+      }
+
+      // Workspace Dashboards
+      match /dashboards/{dashboardId} {
+        allow get: if isValidId(workspaceId) && isValidId(dashboardId) && isWorkspaceMember(workspaceId) && (
+          existing().ownerId == request.auth.uid
+          || existing().visibility == 'team'
+          || isWorkspaceAdmin(workspaceId)
+        );
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId) && (
+          existing().ownerId == request.auth.uid
+          || existing().visibility == 'team'
+          || isWorkspaceAdmin(workspaceId)
+        );
+
+        allow create: if isValidId(workspaceId)
+          && isValidId(dashboardId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidDashboard(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(workspaceId)
+          && isValidId(dashboardId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidDashboard(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (existing().ownerId == request.auth.uid || isWorkspaceAdmin(workspaceId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'visibility', 'widgets', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(workspaceId) && isValidId(dashboardId) && isWorkspaceAnalystOrAbove(workspaceId) && (
+          existing().ownerId == request.auth.uid || isWorkspaceAdmin(workspaceId)
+        );
+      }
+
+      // Workspace Data Sources
+      match /dataSources/{sourceId} {
+        allow get: if isValidId(workspaceId) && isValidId(sourceId) && isWorkspaceMember(workspaceId) && (
+          existing().ownerId == request.auth.uid
+          || existing().accessLevel == 'public'
+          || (existing().accessLevel == 'analyst' && isWorkspaceAnalystOrAbove(workspaceId))
+          || isWorkspaceAdmin(workspaceId)
+        );
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId) && (
+          existing().ownerId == request.auth.uid
+          || existing().accessLevel == 'public'
+          || (existing().accessLevel == 'analyst' && isWorkspaceAnalystOrAbove(workspaceId))
+          || isWorkspaceAdmin(workspaceId)
+        );
+
+        allow create: if isValidId(workspaceId)
+          && isValidId(sourceId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidDataSource(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(workspaceId)
+          && isValidId(sourceId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidDataSource(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (existing().ownerId == request.auth.uid || isWorkspaceAdmin(workspaceId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'type', 'endpoint', 'accessLevel', 'refreshSeconds',
+            'status', 'description', 'sampleFields', 'secretRef', 'authHeaderType',
+            'retentionDays',
+            'dbHost', 'dbPort', 'dbName', 'dbUser', 'dbSslMode', 'dbCaRef',
+            'dbQueryTemplate', 'dbTimeoutMs', 'dbMaxRows', 'dbReadOnlyEnforced',
+            'lastHealthStatus', 'lastHealthCheckedAt', 'lastHealthLatencyMs', 'lastHealthMessage',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(workspaceId) && isValidId(sourceId) && isWorkspaceAnalystOrAbove(workspaceId) && (
+          existing().ownerId == request.auth.uid || isWorkspaceAdmin(workspaceId)
+        );
+      }
+
+      // Workspace Alert Rules
+      match /alertRules/{ruleId} {
+        allow get: if isValidId(workspaceId) && isValidId(ruleId) && isWorkspaceMember(workspaceId) && (
+          existing().ownerId == request.auth.uid || isWorkspaceAdmin(workspaceId)
+        );
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId) && (
+          existing().ownerId == request.auth.uid || isWorkspaceAdmin(workspaceId)
+        );
+
+        allow create: if isValidId(workspaceId)
+          && isValidId(ruleId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidAlertRule(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(workspaceId)
+          && isValidId(ruleId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidAlertRule(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (existing().ownerId == request.auth.uid || isWorkspaceAdmin(workspaceId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'sourceId', 'metric', 'mode', 'operator',
+            'threshold', 'severity', 'enabled', 'notifyWebhook',
+            'minSamples', 'consecutiveRequired', 'cooldownSeconds', 'dimensionKey',
+            'escalateAfterCount', 'autoResolve', 'recoveryStreak',
+            'webhookUrl', 'webhookSecretRef', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(workspaceId) && isValidId(ruleId) && isWorkspaceAnalystOrAbove(workspaceId) && (
+          existing().ownerId == request.auth.uid || isWorkspaceAdmin(workspaceId)
+        );
+      }
+
+      // Workspace Alert Events & Immutable Delivery Subcollection
+      match /alerts/{alertId} {
+        allow get: if isValidId(workspaceId) && isValidId(alertId) && isWorkspaceMember(workspaceId);
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId);
+
+        allow create: if isValidId(workspaceId)
+          && isValidId(alertId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidAlertEvent(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().status == 'open'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(workspaceId)
+          && isValidId(alertId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidAlertEvent(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().ruleId == existing().ruleId
+          && incoming().createdAt == existing().createdAt
+          && (!('firstTriggeredAt' in existing()) || incoming().firstTriggeredAt == existing().firstTriggeredAt)
+          && (!('dedupeKey' in existing()) || incoming().dedupeKey == existing().dedupeKey)
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'actualValue', 'severity', 'originalSeverity', 'message',
+            'incidentType', 'occurrenceCount', 'lastTriggeredAt', 'escalated',
+            'handledBy', 'handledByName', 'handledAt', 'resolvedAt', 'autoResolved',
+            'deliveryStatus', 'deliveryAttempts', 'lastDeliveryError', 'lastDeliveryAt',
+            'aiDiagnosis',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(workspaceId) && isValidId(alertId) && isWorkspaceAdmin(workspaceId);
+
+        // Immutable Alert Notification Delivery Audit Log
+        match /deliveries/{deliveryId} {
+          allow get: if isValidId(workspaceId) && isValidId(alertId) && isValidId(deliveryId)
+            && isWorkspaceMember(workspaceId);
+          allow list: if isValidId(workspaceId) && isValidId(alertId)
+            && isWorkspaceMember(workspaceId);
+          allow create: if isValidId(workspaceId)
+            && isValidId(alertId)
+            && isValidId(deliveryId)
+            && isWorkspaceAnalystOrAbove(workspaceId)
+            && isValidAlertDelivery(incoming(), alertId)
+            && incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if false;
+        }
+      }
+
+      // Immutable Workspace Operation Audit Log
+      match /auditLogs/{logId} {
+        allow get: if isValidId(workspaceId) && isValidId(logId) && isWorkspaceMember(workspaceId)
+          && (isWorkspaceAnalystOrAbove(workspaceId) || existing().actorUid == request.auth.uid);
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId)
+          && (isWorkspaceAnalystOrAbove(workspaceId) || existing().actorUid == request.auth.uid);
+        allow create: if isValidId(workspaceId)
+          && isValidId(logId)
+          && isWorkspaceMember(workspaceId)
+          && isValidAuditLog(incoming(), logId)
+          && incoming().actorUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // -------------------------------------------------------
+      // 3-Tier Physically Split Sensitive Dataset Records
+      // -------------------------------------------------------
+      match /datasets/{sourceId}/public/{recordId} {
+        allow get: if isValidId(workspaceId) && isValidId(sourceId) && isValidId(recordId)
+          && isWorkspaceMember(workspaceId);
+        allow list: if isValidId(workspaceId) && isValidId(sourceId)
+          && isWorkspaceMember(workspaceId);
+
+        allow create: if isValidId(workspaceId)
+          && isValidId(sourceId)
+          && isValidId(recordId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidPublicDatasetRecord(incoming(), sourceId, recordId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(sourceId)
+          && isValidId(recordId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidPublicDatasetRecord(incoming(), sourceId, recordId)
+          && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(workspaceId) && isValidId(sourceId) && isValidId(recordId)
+          && isWorkspaceAdmin(workspaceId);
+      }
+
+      match /datasets/{sourceId}/analyst/{recordId} {
+        // Viewers are physically blocked at Firestore rules layer
+        allow get: if isValidId(workspaceId) && isValidId(sourceId) && isValidId(recordId)
+          && isWorkspaceAnalystOrAbove(workspaceId);
+        allow list: if isValidId(workspaceId) && isValidId(sourceId)
+          && isWorkspaceAnalystOrAbove(workspaceId);
+
+        allow create: if isValidId(workspaceId)
+          && isValidId(sourceId)
+          && isValidId(recordId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidAnalystDatasetRecord(incoming(), sourceId, recordId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(sourceId)
+          && isValidId(recordId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidAnalystDatasetRecord(incoming(), sourceId, recordId)
+          && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(workspaceId) && isValidId(sourceId) && isValidId(recordId)
+          && isWorkspaceAdmin(workspaceId);
+      }
+
+      match /datasets/{sourceId}/admin/{recordId} {
+        // Both Viewers AND Analysts are physically blocked at Firestore rules layer
+        allow get: if isValidId(workspaceId) && isValidId(sourceId) && isValidId(recordId)
+          && isWorkspaceAdmin(workspaceId);
+        allow list: if isValidId(workspaceId) && isValidId(sourceId)
+          && isWorkspaceAdmin(workspaceId);
+
+        allow create: if isValidId(workspaceId)
+          && isValidId(sourceId)
+          && isValidId(recordId)
+          && isWorkspaceAdmin(workspaceId)
+          && isValidAdminDatasetRecord(incoming(), sourceId, recordId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(sourceId)
+          && isValidId(recordId)
+          && isWorkspaceAdmin(workspaceId)
+          && isValidAdminDatasetRecord(incoming(), sourceId, recordId)
+          && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(workspaceId) && isValidId(sourceId) && isValidId(recordId)
+          && isWorkspaceAdmin(workspaceId);
+      }
+
+      // Ingestion Checkpoints & Exponential Backoff State
+      match /checkpoints/{sourceId} {
+        allow get: if isValidId(workspaceId) && isValidId(sourceId) && isWorkspaceMember(workspaceId);
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(sourceId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidCheckpoint(incoming(), sourceId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(sourceId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidCheckpoint(incoming(), sourceId)
+          && incoming().sourceId == existing().sourceId
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(workspaceId) && isValidId(sourceId) && isWorkspaceAdmin(workspaceId);
+      }
+
+      // Quarantine Queue (blocked for viewers to avoid exposing malformed raw payloads)
+      match /quarantine/{itemId} {
+        allow get: if isValidId(workspaceId) && isValidId(itemId) && isWorkspaceAnalystOrAbove(workspaceId);
+        allow list: if isValidId(workspaceId) && isWorkspaceAnalystOrAbove(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(itemId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidQuarantineItem(incoming(), itemId)
+          && incoming().status == 'pending'
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(itemId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidQuarantineItem(incoming(), itemId)
+          && incoming().itemId == existing().itemId
+          && incoming().sourceId == existing().sourceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if isValidId(workspaceId) && isValidId(itemId) && isWorkspaceAdmin(workspaceId);
+      }
+
+      // Public-tier Compact Metric Rollups
+      match /rollups/{bucketId} {
+        allow get: if isValidId(workspaceId) && isValidId(bucketId) && isWorkspaceMember(workspaceId);
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(bucketId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidMetricRollup(incoming(), bucketId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(bucketId)
+          && isWorkspaceAnalystOrAbove(workspaceId)
+          && isValidMetricRollup(incoming(), bucketId)
+          && incoming().bucketId == existing().bucketId
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(workspaceId) && isValidId(bucketId) && isWorkspaceAdmin(workspaceId);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Retired Legacy Top-Level Collections (Locked Down)
+    // All active data is strictly scoped under /workspaces/{workspaceId}/...
+    // ---------------------------------------------------------
+    match /dashboards/{dashboardId} {
+      allow read, write: if false;
+    }
+
+    match /dataSources/{sourceId} {
+      allow read, write: if false;
+    }
+
+    match /alertRules/{ruleId} {
+      allow read, write: if false;
+    }
+
+    match /alerts/{alertId} {
+      allow read, write: if false;
+    }
+
+    match /policies/{policyId} {
+      allow read, write: if false;
+    }
+  }
+}
