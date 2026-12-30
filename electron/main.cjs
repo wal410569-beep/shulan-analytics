@@ -110,8 +110,21 @@ function buildOfflineHtml(targetUrl, errorDescription) {
     <h1>暂时无法连接到${escapeHtml(APP_CONFIG.appName)}</h1>
     <p>${safeErr}</p>
     <div class="code">${safeUrlText}</div>
-    <button onclick="location.href=${JSON.stringify(safeHref)}">重新连接</button>
+    <button id="retry-btn" type="button" data-url="${safeUrlText}">重新连接</button>
   </div>
+  <script>
+    (function () {
+      var btn = document.getElementById('retry-btn');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var target = btn.getAttribute('data-url');
+          if (target && (target.startsWith('https://') || target.startsWith('http://'))) {
+            window.location.href = target;
+          }
+        });
+      }
+    })();
+  </script>
 </body>
 </html>`)}`;
 }

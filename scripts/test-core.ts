@@ -1185,6 +1185,49 @@ test('前后端复用 sharedPrimitives 且组件无粘连动态 Tailwind 类名'
   assert.deepEqual(fusedHits, []);
 });
 
+test('Electron 离线重试页无引号冲突且打包图标为合法 512x512 PNG', () => {
+  const mainSrc = fs.readFileSync(path.resolve('electron/main.cjs'), 'utf8');
+  const m = mainSrc.match(/function buildOfflineHtml[\s\S]*?\n\}/);
+  assert.ok(m, '未找到 buildOfflineHtml 函数');
+  const fn = new Function(
+    'escapeHtml',
+    'validateHttpUrl',
+    'APP_CONFIG',
+    'FALLBACK_APP_URL',
+    `${m[0]}\nreturn buildOfflineHtml;`,
+  ) as (
+    esc: (s: unknown) => string,
+    val: (u: unknown) => string | null,
+    cfg: { appName: string },
+    fb: string,
+  ) => (t: string, e: string) => string;
+
+  const dataUrl = fn(
+    (s) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;'),
+    (u) => (/^https?:\/\//i.test(String(u)) ? String(u) : null),
+    { appName: '数澜分析' },
+    'https://example.com',
+  )('https://example.com/app', 'ERR_INTERNET_DISCONNECTED');
+  const html = decodeURIComponent(dataUrl.replace(/^data:text\/html;charset=utf-8,/, ''));
+  assert.doesNotMatch(html, /onclick=/);
+  assert.match(html, /data-url="https:\/\/example\.com\/app"/);
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, '离线页缺少脚本监听');
+  assert.doesNotThrow(() => new Function(scriptMatch[1]));
+
+  for (const iconPath of ['public/pwa-512x512.png', 'electron/icon.png', 'android-kit/icon.png']) {
+    const buf = fs.readFileSync(path.resolve(iconPath));
+    assert.equal(buf.slice(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.ok(buf.readUInt32BE(16) >= 512 && buf.readUInt32BE(20) >= 512);
+  }
+});
+
 console.log(`\n测试汇总: 通过 ${passed} 项，失败 ${failed} 项\n`);
 if (failed > 0) {
   process.exit(1);
